@@ -1,22 +1,33 @@
-# Environment variables
+# Python
+.venv/
+venv/
+__pycache__/
+*.py[cod]
+
+# Node
+node_modules/
+
+# Secrets
 .env
 .env.*
 !.env.example
 
-# Frontend
-node_modules/
-dist/
+# Testing and password scripts
+ai_test.py
+patient_pass.py
+reset_admin_pass.py
+reset_doc_pass.py
+setup_passwords.py
 
-# Python
-__pycache__/
-*.pyc
-venv/
-.venv/
-
-# Database and datasets
-dataset/
+# Database files
 *.sql
-*.zip
 
-# Logs
-*.log
+
+# Dataset and local exports
+/dataset/
+/healthsync_data.zip
+
+# Backend Node leftovers
+/backend/node_modules/
+/backend/package.json
+/backend/package-lock.json
