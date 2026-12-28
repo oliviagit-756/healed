@@ -1,0 +1,89 @@
+.voice-assistant-page {
+    box-sizing: border-box;
+    padding: 14px;
+    color: #222;
+    text-align: center;
+}
+
+/* The popup already has a "Healed AI" title bar. */
+.voice-header { display: none; }
+
+.voice-main-card {
+    border: 1px solid #e5e7eb;
+    border-radius: 16px;
+    padding: 8px 12px 14px;
+    background: #fff;
+}
+
+.voice-orb-container {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    height: 120px;
+}
+
+.voice-orb {
+    width: 68px;
+    height: 68px;
+    border: none;
+    border-radius: 50%;
+    background: #7bd653;
+    color: #173d0c;
+    font-size: 26px;
+    cursor: pointer;
+    box-shadow:
+        0 0 0 10px rgba(123, 214, 83, 0.15),
+        0 0 0 20px rgba(123, 214, 83, 0.08);
+}
+
+.voice-orb:disabled { cursor: wait; opacity: 0.7; }
+.voice-orb.recording { background: #ef4444; color: #fff; animation: voice-pulse 1.4s infinite; }
+.voice-orb.speaking { animation: voice-pulse 1.8s infinite; }
+
+@keyframes voice-pulse {
+    50% { transform: scale(1.12); }
+}
+
+.voice-status { margin: 0; color: #000; font-size: 17px; }
+.voice-description { margin: 4px 0 0; color: #777; font-size: 13px; }
+
+.voice-message {
+    margin-top: 12px;
+    padding: 12px;
+    border-radius: 12px;
+    text-align: left;
+}
+
+.user-message { background: #f3f4f6; border: 1px solid #e5e7eb; }
+.ai-message { background: #eff9e9; border: 1px solid #c8eab8; }
+.voice-message h3 { margin: 0 0 4px; color: #000; font-size: 13px; }
+.voice-message p { margin: 0; font-size: 14px; line-height: 1.5; white-space: pre-wrap; }
+
+.voice-error {
+    margin: 12px 0 0;
+    padding: 10px;
+    border-radius: 8px;
+    background: #fef2f2;
+    color: #b91c1c;
+    font-size: 13px;
+}
+
+.voice-suggestions { margin-top: 14px; }
+.voice-suggestions h3 { margin: 0 0 8px; color: #000; font-size: 13px; }
+
+.voice-suggestion-list {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: 6px;
+}
+
+.voice-suggestion-list span {
+    padding: 6px 10px;
+    border: 1px solid #dce8d6;
+    border-radius: 16px;
+    color: #444;
+    font-size: 12px;
+}
+
+.voice-disclaimer { margin: 12px 0 0; color: #777; font-size: 11px; line-height: 1.5; }

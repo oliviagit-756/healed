@@ -1,0 +1,25 @@
+
+.doctor-layout {
+  display: flex;
+  min-height: 100vh;
+  width: 100%;
+  background: #f5f8f7;
+}
+
+.doctor-main-content {
+  flex: 1;
+  min-width: 0;
+  padding: 32px;
+  overflow-x: hidden;
+}
+
+/* Responsive layout */
+@media (max-width: 768px) {
+  .doctor-layout {
+    flex-direction: column;
+  }
+
+  .doctor-main-content {
+    padding: 20px 15px;
+  }
+}

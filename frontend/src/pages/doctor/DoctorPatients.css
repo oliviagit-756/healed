@@ -1,0 +1,77 @@
+.doctor-patients {
+    width: 100%;
+    max-width: 1400px;
+    margin: 0 auto;
+    text-align: left;
+    color: #000000;
+}
+
+.doctor-patients h1 {
+    font-size: 28px;
+    line-height: 1.3;
+    letter-spacing: normal;
+    color: #24451d;
+    margin: 0 0 20px;
+}
+
+/* Patient count */
+.doctor-patients > p {
+    display: inline-block;
+    background: #edf9e8;
+    border: 1px solid #d5efc9;
+    border-radius: 12px;
+    padding: 12px 20px;
+    margin: 0 0 22px;
+    font-size: 15px;
+    font-weight: 600;
+}
+
+.patients-table-container {
+    width: 100%;
+    overflow-x: auto;
+    background: #ffffff;
+    border: 1px solid #e5eddf;
+    border-radius: 14px;
+    box-shadow: 0 4px 15px rgba(40, 70, 35, 0.05);
+}
+
+.patients-table-container table {
+    width: 100%;
+    min-width: 900px;
+    border-collapse: collapse;
+}
+
+.patients-table-container th {
+    background: #7bd653;
+    color: #000000;
+    padding: 16px 14px;
+    font-size: 14px;
+    text-align: left;
+    white-space: nowrap;
+}
+
+.patients-table-container td {
+    color: #000000;
+    padding: 15px 14px;
+    font-size: 14px;
+    border-bottom: 1px solid #edf1e9;
+}
+
+/* Keep phone numbers on one line */
+.patients-table-container td:nth-child(6) {
+    white-space: nowrap;
+}
+
+.patients-table-container tbody tr:hover {
+    background: #f5fbed;
+}
+
+.patients-table-container tbody tr:last-child td {
+    border-bottom: none;
+}
+
+@media (max-width: 768px) {
+    .doctor-patients h1 {
+        font-size: 23px;
+    }
+}

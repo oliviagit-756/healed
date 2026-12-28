@@ -1,0 +1,212 @@
+
+/* Main page */
+.doctor-notifications {
+    width: 100%;
+    max-width: 1100px;
+    margin: 0 auto;
+    color: #263b2a;
+}
+
+.doctor-notifications h1 {
+    font-size: 28px;
+    color: #24451d;
+    margin: 0 0 25px;
+}
+
+/* Notification summary */
+.notification-summary {
+    display: flex;
+    gap: 18px;
+    flex-wrap: wrap;
+    margin-bottom: 30px;
+}
+
+.notification-summary-card {
+    flex: 1;
+    min-width: 180px;
+    background: white;
+    padding: 22px;
+    border-radius: 13px;
+    border: 1px solid #e4eddf;
+    box-shadow: 0 4px 12px rgba(40, 70, 35, 0.04);
+}
+
+.notification-summary-card h3 {
+    color: #71806c;
+    font-size: 14px;
+    margin: 0 0 12px;
+}
+
+.notification-summary-card p {
+    color: #315c24;
+    font-size: 28px;
+    font-weight: 700;
+    margin: 0;
+}
+
+/* Notification list */
+.notification-list {
+    display: flex;
+    flex-direction: column;
+    gap: 18px;
+}
+
+/* Individual notification */
+.notification-card {
+    background: white;
+    border: 1px solid #e3ebdf;
+    border-left: 5px solid #d3dfcd;
+    padding: 23px;
+    border-radius: 13px;
+    box-shadow: 0 4px 12px rgba(40, 70, 35, 0.04);
+    transition: 0.2s ease;
+}
+
+.notification-card:hover {
+    transform: translateY(-2px);
+    box-shadow: 0 7px 16px rgba(40, 70, 35, 0.08);
+}
+
+.notification-card.unread {
+    background: #f7fcf3;
+    border-left-color: #7bd653;
+}
+
+.notification-card.read {
+    border-left-color: #d3dfcd;
+}
+
+/* Notification heading */
+.notification-card h3 {
+    color: #315c24;
+    font-size: 17px;
+    margin: 0 0 12px;
+}
+
+.notification-card.unread h3::after {
+    content: "NEW";
+    display: inline-block;
+    background: #7bd653;
+    color: #183b13;
+    font-size: 10px;
+    padding: 4px 8px;
+    border-radius: 20px;
+    margin-left: 10px;
+    vertical-align: middle;
+}
+
+/* Message */
+.notification-message {
+    color: #435443;
+    font-size: 15px;
+    line-height: 1.6;
+    margin-bottom: 18px;
+}
+
+/* Notification details */
+.notification-details {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 12px 20px;
+    padding: 17px;
+    background: #f6f9f3;
+    border-radius: 10px;
+}
+
+.notification-details p {
+    margin: 0;
+    color: #63705f;
+    font-size: 13px;
+    line-height: 1.5;
+    overflow-wrap: anywhere;
+}
+
+.notification-details strong {
+    color: #315c24;
+}
+
+/* Read status */
+.notification-read-status {
+    display: inline-block;
+    margin-top: 16px;
+    padding: 6px 12px;
+    border-radius: 20px;
+    font-size: 12px;
+    font-weight: 600;
+}
+
+.notification-read-status.unread {
+    background: #fff5d9;
+    color: #946800;
+}
+
+.notification-read-status.read {
+    background: #e9f8df;
+    color: #397c22;
+}
+
+/* Mark as read button */
+.notification-read-button {
+    display: block;
+    margin-top: 17px;
+    padding: 11px 19px;
+    background: #7bd653;
+    color: #183b13;
+    border: none;
+    border-radius: 8px;
+    font-size: 14px;
+    font-weight: 600;
+    cursor: pointer;
+    transition: 0.2s ease;
+}
+
+.notification-read-button:hover {
+    background: #68c940;
+    transform: translateY(-1px);
+}
+
+.notification-read-button:disabled {
+    opacity: 0.5;
+    cursor: not-allowed;
+    transform: none;
+}
+
+/* Empty state and loading */
+.notification-empty,
+.notification-loading {
+    background: white;
+    padding: 35px;
+    text-align: center;
+    border-radius: 12px;
+    border: 1px solid #e4eddf;
+    color: #71806c;
+}
+
+/* Error */
+.notification-error {
+    color: #c0392b;
+    background: #fff0f0;
+    border: 1px solid #ffcaca;
+    padding: 13px 16px;
+    border-radius: 9px;
+    margin-bottom: 20px;
+}
+
+/* Responsive */
+@media (max-width: 600px) {
+    .doctor-notifications h1 {
+        font-size: 23px;
+    }
+
+    .notification-summary-card {
+        min-width: 100%;
+    }
+
+    .notification-card {
+        padding: 17px;
+    }
+
+    .notification-details {
+        grid-template-columns: 1fr;
+    }
+}

@@ -1,0 +1,202 @@
+
+.admin-patient-page {
+    padding: 35px;
+    min-height: 100vh;
+    background: #f7f9f7;
+    color: #222222;
+}
+
+/* Page Header */
+
+.admin-patient-header {
+    margin-bottom: 28px;
+}
+
+.admin-patient-header h1 {
+    font-size: 30px;
+    font-weight: 700;
+    color: #000000 !important;
+    margin: 0 0 8px;
+}
+
+.admin-patient-header p {
+    color: #666666;
+    font-size: 15px;
+    margin: 0;
+}
+
+/* Appointment Form */
+
+.admin-patient-form {
+    max-width: 1000px;
+    padding: 30px;
+    background: #ffffff;
+    border: 1px solid #e5e7eb;
+    border-radius: 14px;
+    box-shadow: 0 4px 15px rgba(0, 0, 0, 0.04);
+}
+
+.admin-patient-form fieldset {
+    border: none;
+    padding: 0;
+    margin: 0;
+    min-width: 0;
+}
+
+/* Two Column Layout */
+
+.admin-patient-grid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    column-gap: 24px;
+}
+
+/* Form Fields */
+
+.admin-patient-field {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    margin-bottom: 24px;
+}
+
+.admin-patient-field label {
+    font-size: 15px;
+    font-weight: 600;
+    color: #222222;
+}
+
+.admin-patient-field input,
+.admin-patient-field select,
+.admin-patient-field textarea {
+    width: 100%;
+    box-sizing: border-box;
+    padding: 13px 14px;
+    border: 1px solid #dcdcdc;
+    border-radius: 8px;
+    background: #ffffff;
+    color: #222222;
+    font-family: inherit;
+    font-size: 14px;
+    outline: none;
+}
+
+.admin-patient-field input:focus,
+.admin-patient-field select:focus,
+.admin-patient-field textarea:focus {
+    border-color: #7bd653;
+    box-shadow: 0 0 0 3px rgba(123, 214, 83, 0.15);
+}
+
+.admin-patient-field textarea {
+    resize: vertical;
+    min-height: 100px;
+}
+
+/* Available Slots */
+
+.admin-patient-slots {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(110px, 1fr));
+    gap: 12px;
+}
+
+.admin-patient-slot {
+    padding: 12px;
+    border: 1px solid #dddddd;
+    border-radius: 8px;
+    background: #ffffff;
+    color: #333333;
+    font-size: 14px;
+    cursor: pointer;
+    transition: 0.2s ease;
+}
+
+.admin-patient-slot:hover {
+    border-color: #7bd653;
+    background: #f1fbe9;
+}
+
+.admin-patient-slot.selected {
+    background: #7bd653;
+    border-color: #7bd653;
+    color: #000000;
+    font-weight: 600;
+}
+
+.admin-patient-hint {
+    padding: 15px;
+    border-radius: 8px;
+    background: #f5f5f5;
+    color: #777777;
+    font-size: 14px;
+}
+
+/* Book Appointment Button */
+
+.admin-patient-submit {
+    width: 100%;
+    padding: 15px;
+    border: none;
+    border-radius: 8px;
+    background: #7bd653;
+    color: #000000;
+    font-size: 16px;
+    font-weight: 600;
+    cursor: pointer;
+    transition: 0.2s ease;
+}
+
+.admin-patient-submit:hover:not(:disabled) {
+    background: #68c443;
+}
+
+.admin-patient-submit:disabled {
+    opacity: 0.5;
+    cursor: not-allowed;
+}
+
+/* Error and Success Messages */
+
+.admin-patient-error,
+.admin-patient-success {
+    max-width: 1000px;
+    padding: 14px 18px;
+    margin-bottom: 20px;
+    border-radius: 8px;
+    font-size: 14px;
+}
+
+.admin-patient-error {
+    background: #fee2e2;
+    color: #b91c1c;
+    border: 1px solid #fecaca;
+}
+
+.admin-patient-success {
+    background: #eaf8e3;
+    color: #276b20;
+    border: 1px solid #b9e5a5;
+}
+
+/* Responsive Design */
+
+@media (max-width: 768px) {
+
+    .admin-patient-page {
+        padding: 20px;
+    }
+
+    .admin-patient-form {
+        padding: 20px;
+    }
+
+    .admin-patient-grid {
+        grid-template-columns: 1fr;
+    }
+
+    .admin-patient-header h1 {
+        font-size: 25px;
+    }
+
+}

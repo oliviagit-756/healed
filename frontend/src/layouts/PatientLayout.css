@@ -1,0 +1,18 @@
+.patient-layout {
+    min-height: 100vh;
+    background: #f6f9fb;
+}
+
+.patient-layout-content {
+    margin-left: 250px;
+    min-height: 100vh;
+    padding: 35px;
+    box-sizing: border-box;
+}
+
+@media (max-width: 768px) {
+    .patient-layout-content {
+        margin-left: 210px;
+        padding: 20px;
+    }
+}

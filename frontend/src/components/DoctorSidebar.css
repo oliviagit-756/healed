@@ -1,0 +1,116 @@
+.doctor-sidebar {
+  width: 237px;
+  min-width: 237px;
+  min-height: 100vh;
+  background: #eaf9e7;
+  color: #1f1f1f;
+  padding: 40px 8px 30px;
+  display: flex;
+  flex-direction: column;
+  box-sizing: border-box;
+}
+
+.doctor-sidebar .sidebar-brand {
+  display: flex;
+  align-items: center;
+  gap: 13px;
+  margin: 0 16px 45px;
+}
+
+.sidebar-logo {
+  width: 47px;
+  height: 47px;
+  border-radius: 12px;
+  background: #7bd653;
+  color: white;
+  display: grid;
+  place-items: center;
+  font-size: 27px;
+  font-weight: 700;
+}
+
+.doctor-sidebar h2 {
+  margin: 0;
+  font-size: 27px;
+  font-weight: 700;
+  color: #1f1f1f;
+}
+
+.doctor-sidebar nav {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.doctor-sidebar a,
+.doctor-sidebar button {
+  display: flex;
+  align-items: center;
+  gap: 18px;
+  padding: 18px 26px;
+  border-radius: 12px;
+  font-size: 19px;
+  text-align: left;
+}
+
+.doctor-sidebar a {
+  color: #1f1f1f;
+  text-decoration: none;
+}
+
+.doctor-sidebar a:hover {
+  background: #d5f7c8;
+}
+
+.doctor-sidebar a.active {
+  background: #a6f28f;
+  color: #111;
+  font-weight: 700;
+}
+
+.doctor-sidebar button {
+  margin-top: auto;
+  background: transparent;
+  border: none;
+  color: #e56b6f;
+  cursor: pointer;
+}
+
+.doctor-sidebar button:hover {
+  background: #ffeded;
+}
+
+.sidebar-icon {
+  width: 20px;
+  text-align: center;
+}
+
+@media (max-width: 768px) {
+  .doctor-sidebar {
+    width: 100%;
+    min-width: 0;
+    min-height: auto;
+    padding: 18px 8px;
+  }
+
+  .doctor-sidebar .sidebar-brand {
+    margin-bottom: 18px;
+  }
+
+  .doctor-sidebar nav {
+    flex-direction: row;
+    flex-wrap: wrap;
+    gap: 8px;
+  }
+
+  .doctor-sidebar a,
+  .doctor-sidebar button {
+    padding: 10px 12px;
+    gap: 8px;
+    font-size: 14px;
+  }
+
+  .doctor-sidebar button {
+    margin-top: 12px;
+  }
+}

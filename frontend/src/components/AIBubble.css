@@ -1,0 +1,127 @@
+.healed-ai-floating {
+  position: fixed;
+  bottom: 28px;
+  right: 28px;
+  display: flex;
+  align-items: center;
+  gap: 15px;
+  z-index: 1000;
+}
+
+.healed-ai-bubble {
+  width: 70px;
+  height: 70px;
+  border-radius: 50%;
+  border: none;
+  cursor: pointer;
+  color: white;
+  font-size: 32px;
+
+  background: radial-gradient(
+    circle at 30% 25%,
+    #e4ffc6,
+    #7bd653 45%,
+    #318b45
+  );
+
+  animation: healed-ai-glow 2s infinite;
+  transition: transform 0.3s ease;
+}
+
+.healed-ai-bubble:hover {
+  transform: scale(1.1);
+}
+
+@keyframes healed-ai-glow {
+  0%, 100% {
+    box-shadow: 0 0 0 5px rgba(123, 214, 83, 0.2);
+  }
+
+  50% {
+    box-shadow:
+      0 0 0 12px rgba(123, 214, 83, 0.08),
+      0 0 25px rgba(123, 214, 83, 0.6);
+  }
+}
+
+.healed-ai-tooltip {
+  background: white;
+  color: #333;
+  padding: 12px 18px;
+  border-radius: 25px;
+  font-size: 14px;
+  font-weight: 500;
+  box-shadow: 0 4px 15px rgba(0, 0, 0, 0.08);
+}
+
+.healed-ai-popup {
+  position: fixed;
+  bottom: 115px;
+  right: 28px;
+  width: 420px;
+  max-height: 75vh;
+  background: white;
+  border-radius: 20px;
+  box-shadow: 0 10px 40px rgba(0, 0, 0, 0.15);
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+  z-index: 1001;
+}
+
+.healed-ai-popup-header {
+  background: #7bd653;
+  color: #183b12;
+  padding: 15px 20px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-weight: 600;
+}
+
+.healed-ai-popup-header button {
+  background: transparent;
+  border: none;
+  font-size: 20px;
+  cursor: pointer;
+  color: #183b12;
+}
+
+.healed-ai-popup-body {
+  overflow-y: auto;
+  min-height: 0;
+}
+
+.healed-ai-popup-body .voice-assistant-page {
+  padding: 15px;
+  width: 100%;
+  box-sizing: border-box;
+}
+
+.healed-ai-popup-body .voice-header h1 {
+  font-size: 22px;
+  color: black;
+}
+
+@media (max-width: 600px) {
+  .healed-ai-popup {
+    right: 15px;
+    bottom: 100px;
+    width: calc(100vw - 30px);
+  }
+
+  .healed-ai-floating {
+    right: 15px;
+    bottom: 15px;
+  }
+
+  .healed-ai-tooltip {
+    display: none;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .healed-ai-bubble {
+    animation: none;
+  }
+}

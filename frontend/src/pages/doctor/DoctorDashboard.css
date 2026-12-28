@@ -1,0 +1,333 @@
+
+.doctor-dashboard {
+  width: 100%;
+  max-width: 1400px;
+  margin: 0 auto;
+  color: #203b36;
+}
+
+/* Welcome section */
+.doctor-welcome {
+  background: linear-gradient(120deg, #dff2e9, #edf8f3);
+  padding: 35px;
+  border-radius: 18px;
+  margin-bottom: 30px;
+  border: 1px solid #d3e9df;
+}
+
+.doctor-welcome h1 {
+  font-size: 30px;
+  margin: 0 0 10px;
+  color: #174b40;
+}
+
+.doctor-welcome p {
+  color: #5e7770;
+  font-size: 16px;
+  margin: 0;
+}
+
+/* Dashboard navigation buttons */
+.doctor-dashboard-actions {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 22px;
+  margin-bottom: 35px;
+}
+
+.doctor-dashboard-actions button {
+  background: #19856b;
+  color: white;
+  border: none;
+  border-radius: 14px;
+  padding: 25px;
+  font-size: 19px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: 0.25s ease;
+  min-height: 90px;
+}
+
+.doctor-dashboard-actions button:hover {
+  background: #126b56;
+  transform: translateY(-3px);
+  box-shadow: 0 8px 18px rgba(18, 107, 86, 0.16);
+}
+
+/* Patient search */
+.doctor-patient-search {
+  margin-bottom: 25px;
+}
+
+.doctor-patient-search input {
+  width: 100%;
+  max-width: 650px;
+  padding: 15px 18px;
+  border: 1px solid #d7e3df;
+  border-radius: 11px;
+  outline: none;
+  background: white;
+  font-size: 15px;
+  box-sizing: border-box;
+  transition: 0.2s ease;
+}
+
+.doctor-patient-search input:focus {
+  border-color: #19856b;
+  box-shadow: 0 0 0 3px rgba(25, 133, 107, 0.1);
+}
+
+.doctor-patient-search input::placeholder {
+  color: #9aa9a4;
+}
+
+/* Search results */
+.patient-search-results {
+  width: 100%;
+  max-width: 650px;
+  background: white;
+  border: 1px solid #e0eae5;
+  border-radius: 12px;
+  margin-top: 8px;
+  overflow: hidden;
+}
+
+.patient-search-results > * {
+  padding: 13px 16px;
+  border-bottom: 1px solid #edf1ef;
+  cursor: pointer;
+}
+
+.patient-search-results > *:hover {
+  background: #eff8f4;
+}
+
+/* Patient profile */
+.doctor-patient-profile {
+  background: white;
+  padding: 28px;
+  border-radius: 16px;
+  border: 1px solid #e4ece8;
+  box-shadow: 0 4px 15px rgba(30, 65, 54, 0.04);
+  margin-top: 20px;
+  margin-bottom: 30px;
+}
+
+.doctor-patient-profile h2 {
+  color: #174b40;
+  font-size: 23px;
+  margin: 0 0 22px;
+}
+
+.patient-personal-details {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 18px;
+}
+
+.latest-health-heading {
+  margin-top: 35px;
+  margin-bottom: 22px;
+}
+.patient-personal-details p {
+  background: #f5f9f7;
+  padding: 15px;
+  border-radius: 10px;
+  margin: 0;
+  color: #000000;
+  font-size: 14px;
+  line-height: 1.6;
+}
+
+.patient-personal-details strong {
+  color: #245b4d;
+}
+
+/* Health reading cards */
+.doctor-health-cards {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 15px;
+  margin-top: 25px;
+}
+
+.health-card {
+  background: #f1f8f5;
+  border: 1px solid #dcece4;
+  padding: 20px 14px;
+  border-radius: 13px;
+  text-align: center;
+  min-width: 0;
+}
+
+.health-card h3 {
+  color: #638077;
+  font-size: 13px;
+  font-weight: 600;
+  margin: 0 0 12px;
+}
+
+.health-card p {
+  color: #174b40;
+  font-size: 23px;
+  font-weight: 700;
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+/* Health history */
+.doctor-health-history {
+  background: white;
+  padding: 25px;
+  border-radius: 16px;
+  border: 1px solid #e4ece8;
+  margin-top: 25px;
+  box-shadow: 0 4px 15px rgba(30, 65, 54, 0.04);
+}
+
+.doctor-health-history h2 {
+  color: #174b40;
+  margin: 0 0 20px;
+  font-size: 22px;
+}
+
+/* Indicator selection buttons */
+.indicator-buttons {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin-bottom: 25px;
+}
+
+.indicator-buttons button {
+  border: 1px solid #cbded5;
+  background: #f5f9f7;
+  color: #41665a;
+  border-radius: 8px;
+  padding: 10px 16px;
+  cursor: pointer;
+  font-size: 14px;
+  font-weight: 500;
+  transition: 0.2s ease;
+}
+
+.indicator-buttons button:hover {
+  background: #e3f2eb;
+}
+
+.indicator-buttons button.active {
+  background: #19856b;
+  color: white;
+  border-color: #19856b;
+}
+
+/* Responsive */
+@media (max-width: 1100px) {
+  .doctor-health-cards {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 768px) {
+  .doctor-welcome {
+    padding: 25px 20px;
+  }
+
+  .doctor-welcome h1 {
+    font-size: 24px;
+  }
+
+  .doctor-dashboard-actions {
+    grid-template-columns: 1fr;
+  }
+
+  .patient-personal-details {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .doctor-health-cards {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .doctor-patient-profile,
+  .doctor-health-history {
+    padding: 18px;
+  }
+}
+
+@media (max-width: 480px) {
+  .patient-personal-details {
+    grid-template-columns: 1fr;
+  }
+
+  .doctor-health-cards {
+    grid-template-columns: 1fr 1fr;
+    gap: 10px;
+  }
+
+  .health-card {
+    padding: 15px 8px;
+  }
+
+  .health-card p {
+    font-size: 19px;
+  }
+
+  .indicator-buttons button {
+    padding: 9px 11px;
+    font-size: 12px;
+  }
+}
+
+.doctor-health-cards {
+  margin-top: 25px;
+}
+
+.doctor-health-history {
+  margin-top: 35px;
+}
+
+.doctor-health-history h2 {
+  margin-top: 10px;
+  margin-bottom: 22px;
+}
+
+.doctor-patient-search button {
+  background: #1f7952;
+  color: #fdfffd;
+  border: none;
+  border-radius: 9px;
+  padding: 13px 24px;
+  margin-left: 10px;
+  font-size: 15px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: all 0.25s ease;
+  box-shadow: 0 3px 8px rgba(123, 214, 83, 0.2);
+}
+
+.doctor-patient-search button:hover {
+  background: #298650;
+  transform: translateY(-2px);
+  box-shadow: 0 5px 12px rgba(123, 214, 83, 0.3);
+}
+
+.doctor-patient-search button:active {
+  transform: scale(0.97);
+}
+
+.doctor-patient-profile .latest-health-heading {
+  margin-top: 45px !important;
+  margin-bottom: 22px;
+  color: #174b40;
+}
+.doctor-patient-search input {
+  color: #203b36 !important;
+  background-color: #ffffff;
+  caret-color: #19856b;
+}
+
+.doctor-patient-search input::placeholder {
+  color: #9aa9a4;
+  opacity: 1;
+}

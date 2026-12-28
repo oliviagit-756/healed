@@ -1,0 +1,371 @@
+
+.doctor-schedule-page {
+    padding: 28px;
+    color: #263238;
+    width: 100%;
+    box-sizing: border-box;
+}
+
+.doctor-schedule-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 15px;
+    margin-bottom: 25px;
+}
+
+.doctor-schedule-header h1 {
+    margin: 0 0 8px;
+    font-size: 27px;
+    font-weight: 700;
+    color: #000;
+}
+
+.doctor-schedule-header p {
+    margin: 0;
+    color: #777;
+    font-size: 14px;
+}
+
+.schedule-refresh-button {
+    background: #24451d;
+    color: #ffffff;
+    border: none;
+    padding: 11px 20px;
+    border-radius: 7px;
+    font-weight: 600;
+    cursor: pointer;
+}
+
+.schedule-refresh-button:hover {
+    background: #69c943;
+}
+
+.schedule-refresh-button:disabled {
+    opacity: 0.6;
+    cursor: not-allowed;
+}
+
+/* Summary cards */
+
+.schedule-summary {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 18px;
+    margin-bottom: 25px;
+}
+
+.schedule-summary-card {
+    background: #fff;
+    padding: 20px;
+    border-radius: 10px;
+    border: 1px solid #e9eee7;
+    box-shadow: 0 2px 8px rgba(0, 0, 0, 0.04);
+}
+
+.schedule-summary-card span {
+    color: #777;
+    font-size: 13px;
+    font-weight: 500;
+}
+
+.schedule-summary-card h2 {
+    margin: 12px 0 0;
+    font-size: 27px;
+    color: #263238;
+}
+
+.pending-summary {
+    border-left: 4px solid #e9ad39;
+}
+
+.accepted-summary {
+    border-left: 4px solid #7bd653;
+}
+
+.rejected-summary {
+    border-left: 4px solid #e46d6d;
+}
+
+/* Feedback */
+
+.schedule-success-message,
+.schedule-error-message {
+    padding: 13px 16px;
+    border-radius: 7px;
+    margin-bottom: 18px;
+    font-size: 14px;
+}
+
+.schedule-success-message {
+    background: #effbea;
+    color: #28751c;
+    border: 1px solid #ccebbf;
+}
+
+.schedule-error-message {
+    background: #fff0f0;
+    color: #b42318;
+    border: 1px solid #f2c5c5;
+}
+
+/* Filters */
+
+.schedule-filter-section {
+    display: flex;
+    align-items: flex-end;
+    flex-wrap: wrap;
+    gap: 16px;
+    background: #fff;
+    padding: 20px;
+    border-radius: 10px;
+    border: 1px solid #e9eee7;
+    margin-bottom: 25px;
+}
+
+.schedule-filter-group {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+}
+
+.schedule-filter-group label {
+    font-size: 13px;
+    font-weight: 600;
+    color: #555;
+}
+
+.schedule-filter-group input,
+.schedule-filter-group select {
+    min-width: 190px;
+    padding: 10px 12px;
+    border: 1px solid #dce3d9;
+    border-radius: 6px;
+    background: #fff;
+    color: #333;
+    outline: none;
+}
+
+.schedule-filter-group input:focus,
+.schedule-filter-group select:focus {
+    border-color: #7bd653;
+    box-shadow: 0 0 0 2px rgba(123, 214, 83, 0.15);
+}
+
+.schedule-clear-filter {
+    padding: 10px 16px;
+    border: 1px solid #dce3d9;
+    border-radius: 6px;
+    background: #fff;
+    color: #555;
+    cursor: pointer;
+    font-weight: 500;
+}
+
+.schedule-clear-filter:hover {
+    background: #f4f8f1;
+    border-color:#24451d;
+}
+
+/* Schedule table */
+
+.doctor-schedule-table-section {
+    background: #fff;
+    border: 1px solid #e9eee7;
+    border-radius: 10px;
+    padding: 22px;
+    box-shadow: 0 2px 8px rgba(0, 0, 0, 0.04);
+}
+
+.schedule-table-heading {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    margin-bottom: 20px;
+}
+
+.schedule-table-heading h2 {
+    margin: 0;
+    font-size: 19px;
+    color: #000;
+}
+
+.schedule-table-heading span {
+    color: #777;
+    font-size: 13px;
+}
+
+.schedule-table-wrapper {
+    width: 100%;
+    overflow-x: auto;
+}
+
+.doctor-schedule-table {
+    width: 100%;
+    border-collapse: collapse;
+    min-width: 850px;
+}
+
+.doctor-schedule-table th {
+    background: #f4f8f1;
+    color: #4b5946;
+    font-size: 13px;
+    font-weight: 600;
+    text-align: left;
+    padding: 15px 13px;
+    white-space: nowrap;
+}
+
+.doctor-schedule-table td {
+    padding: 15px 13px;
+    border-bottom: 1px solid #edf0eb;
+    font-size: 13px;
+    color: #444;
+    white-space: nowrap;
+}
+
+.doctor-schedule-table tbody tr:hover {
+    background: #fbfdf9;
+}
+
+.doctor-schedule-table tbody tr:last-child td {
+    border-bottom: none;
+}
+
+/* Status badges */
+
+.schedule-status-badge {
+    display: inline-block;
+    padding: 6px 11px;
+    border-radius: 20px;
+    font-size: 12px;
+    font-weight: 600;
+}
+
+.schedule-status-badge.pending {
+    background: #fff5df;
+    color: #a66b00;
+}
+
+.schedule-status-badge.accepted {
+    background: #eaf9e4;
+    color: #368323;
+}
+
+.schedule-status-badge.rejected {
+    background: #ffeded;
+    color: #bd3939;
+}
+
+/* Actions */
+
+.schedule-action-buttons {
+    display: flex;
+    gap: 8px;
+}
+
+.schedule-action-buttons button {
+    padding: 7px 12px;
+    border: none;
+    border-radius: 5px;
+    font-size: 12px;
+    font-weight: 600;
+    cursor: pointer;
+}
+
+.schedule-accept-button {
+    background: #24451d;
+
+    color: #ffffff;
+}
+
+.schedule-accept-button:hover {
+    background: #24451d;
+}
+
+.schedule-reject-button {
+    background: #fff0f0;
+    color: #bd3939;
+}
+
+.schedule-reject-button:hover {
+    background: #ffdddd;
+}
+
+.schedule-action-buttons button:disabled {
+    opacity: 0.5;
+    cursor: not-allowed;
+}
+
+.schedule-no-action {
+    color: #999;
+    font-size: 12px;
+}
+
+/* Loading and empty states */
+
+.schedule-loading,
+.schedule-empty {
+    text-align: center;
+    padding: 45px 15px;
+    color: #777;
+}
+
+.schedule-empty h3 {
+    color: #444;
+    margin-bottom: 8px;
+}
+
+.schedule-empty p {
+    font-size: 13px;
+}
+
+/* Responsive */
+
+@media (max-width: 900px) {
+    .schedule-summary {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+}
+
+@media (max-width: 600px) {
+    .doctor-schedule-page {
+        padding: 16px;
+    }
+
+    .doctor-schedule-header {
+        align-items: flex-start;
+    }
+
+    .doctor-schedule-header h1 {
+        font-size: 22px;
+    }
+
+    .schedule-summary {
+        gap: 10px;
+    }
+
+    .schedule-summary-card {
+        padding: 15px;
+    }
+
+    .schedule-filter-section {
+        align-items: stretch;
+        flex-direction: column;
+    }
+
+    .schedule-filter-group input,
+    .schedule-filter-group select {
+        width: 100%;
+        box-sizing: border-box;
+    }
+
+    .schedule-clear-filter {
+        align-self: flex-start;
+    }
+
+    .doctor-schedule-table-section {
+        padding: 15px;
+    }
+}
