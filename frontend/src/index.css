@@ -109,3 +109,24 @@ code {
   padding: 4px 8px;
   background: var(--code-bg);
 }
+
+/* Healed application layout overrides */
+
+:root {
+    color-scheme: light;
+}
+
+body {
+    margin: 0;
+    min-width: 320px;
+}
+
+#root:has(> .login-page),
+#root:has(> .register-page) {
+    width: 100%;
+    max-width: none;
+    min-height: 100vh;
+    margin: 0;
+    border: none;
+    text-align: left;
+}

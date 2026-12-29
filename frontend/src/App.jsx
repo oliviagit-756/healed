@@ -22,7 +22,7 @@ import Register from "./pages/Register";
 import PatientDashboard from "./pages/patient/PatientDashboard";
 import PatientMedicalRecords from "./pages/patient/PatientMedicalRecords";
 import AppointmentBooking from "./pages/patient/AppointmentBooking";
-
+import PatientProfile from "./pages/patient/PatientProfile";
 // Doctor Pages
 import DoctorDashboard from "./pages/doctor/DoctorDashboard";
 import DoctorPatients from "./pages/doctor/DoctorPatients";
@@ -157,7 +157,13 @@ function AppRoutes() {
                     path="appointments"
                     element={<AppointmentBooking />}
                 />
+
+                <Route
+    path="profile"
+    element={<PatientProfile />}
+/>
             </Route>
+
 
             {/* Doctor Routes */}
             <Route

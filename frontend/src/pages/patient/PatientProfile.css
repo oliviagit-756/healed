@@ -1,0 +1,363 @@
+.pp-page {
+    max-width: 1200px;
+    margin: 0 auto;
+    padding: 10px 0 35px;
+    text-align: left;
+    color: #20332a;
+    font-family: inherit;
+}
+
+.pp-page * {
+    box-sizing: border-box;
+}
+
+.pp-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 20px;
+    margin-bottom: 28px;
+}
+
+.pp-eyebrow {
+    color: #528b39;
+    font-size: 11px;
+    font-weight: 700;
+    letter-spacing: 2px;
+}
+
+.pp-header h1 {
+    font-size: 32px;
+    font-weight: 700;
+    margin: 8px 0;
+    color: #173d2c;
+}
+
+.pp-header p {
+    color: #77847d;
+    font-size: 14px;
+    margin: 0;
+}
+
+.pp-primary-button {
+    background: #7bd653;
+    color: #173d2c;
+    border: none;
+    border-radius: 10px;
+    padding: 12px 22px;
+    font-size: 14px;
+    font-weight: 700;
+    cursor: pointer;
+    transition: background 0.2s;
+    white-space: nowrap;
+}
+
+.pp-primary-button:hover {
+    background: #69c543;
+}
+
+.pp-primary-button:disabled,
+.pp-secondary-button:disabled {
+    opacity: 0.6;
+    cursor: not-allowed;
+}
+
+/* PROFILE OVERVIEW */
+
+.pp-overview {
+    display: flex;
+    align-items: center;
+    gap: 24px;
+    background: linear-gradient(
+        110deg,
+        #f0f9eb,
+        #ffffff
+    );
+    border: 1px solid #dcebd6;
+    border-radius: 18px;
+    padding: 30px;
+    margin-bottom: 24px;
+}
+
+.pp-avatar {
+    width: 88px;
+    height: 88px;
+    min-width: 88px;
+    border-radius: 50%;
+    background: #d9efcc;
+    color: #3b7730;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 30px;
+    font-weight: 700;
+}
+
+.pp-identity {
+    flex: 1;
+    min-width: 0;
+}
+
+.pp-identity h2 {
+    margin: 0 0 7px;
+    font-size: 24px;
+    color: #173d2c;
+    overflow-wrap: anywhere;
+}
+
+.pp-identity p {
+    margin: 0 0 10px;
+    color: #77847d;
+    font-size: 13px;
+}
+
+.pp-status {
+    display: inline-block;
+    padding: 5px 12px;
+    border-radius: 20px;
+    background: #eceeed;
+    color: #65716a;
+    font-size: 12px;
+    font-weight: 600;
+}
+
+.pp-status-active {
+    background: #dff3d6;
+    color: #34772b;
+}
+
+.pp-member {
+    display: flex;
+    flex-direction: column;
+    gap: 7px;
+    padding-left: 24px;
+    border-left: 1px solid #dcebd6;
+}
+
+.pp-member span {
+    color: #77847d;
+    font-size: 12px;
+}
+
+.pp-member strong {
+    font-size: 14px;
+    color: #173d2c;
+}
+
+/* INFORMATION CARDS */
+
+.pp-card {
+    background: #ffffff;
+    border: 1px solid #e3eae5;
+    border-radius: 16px;
+    padding: 28px;
+    margin-bottom: 24px;
+    box-shadow: 0 4px 16px rgba(23, 61, 44, 0.035);
+}
+
+.pp-card-heading {
+    padding-bottom: 20px;
+    margin-bottom: 24px;
+    border-bottom: 1px solid #edf0ed;
+}
+
+.pp-card-heading h2 {
+    font-size: 19px;
+    color: #173d2c;
+    margin: 0 0 6px;
+}
+
+.pp-card-heading p {
+    color: #839087;
+    font-size: 13px;
+    margin: 0;
+}
+
+.pp-grid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 28px 40px;
+}
+
+.pp-field {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    min-width: 0;
+}
+
+.pp-field label {
+    color: #77847d;
+    font-size: 13px;
+    font-weight: 500;
+}
+
+.pp-field p {
+    font-size: 15px;
+    font-weight: 500;
+    color: #26382d;
+    margin: 0;
+    overflow-wrap: anywhere;
+    white-space: pre-wrap;
+}
+
+.pp-field small {
+    color: #839087;
+    font-size: 11px;
+    line-height: 1.5;
+}
+
+.pp-full-width {
+    grid-column: 1 / -1;
+}
+
+/* EDIT MODE */
+
+.pp-field input,
+.pp-field select,
+.pp-field textarea {
+    width: 100%;
+    padding: 12px 14px;
+    border: 1px solid #dce5dc;
+    border-radius: 9px;
+    background: #fafcf9;
+    color: #26382d;
+    font-family: inherit;
+    font-size: 14px;
+    outline: none;
+    transition: border-color 0.2s;
+}
+
+.pp-field input:focus,
+.pp-field select:focus,
+.pp-field textarea:focus {
+    border-color: #7bd653;
+    box-shadow: 0 0 0 3px rgba(123, 214, 83, 0.15);
+}
+
+.pp-field textarea {
+    resize: vertical;
+}
+
+.pp-actions {
+    display: flex;
+    justify-content: flex-end;
+    gap: 12px;
+    border-top: 1px solid #edf0ed;
+    margin-top: 28px;
+    padding-top: 22px;
+}
+
+.pp-secondary-button {
+    background: white;
+    border: 1px solid #dce5dc;
+    border-radius: 10px;
+    color: #526158;
+    padding: 12px 22px;
+    font-size: 14px;
+    font-weight: 600;
+    cursor: pointer;
+}
+
+.pp-secondary-button:hover {
+    background: #f5f7f5;
+}
+
+/* MESSAGES */
+
+.pp-success,
+.pp-error {
+    padding: 14px 18px;
+    border-radius: 10px;
+    font-size: 14px;
+    margin-bottom: 20px;
+}
+
+.pp-success {
+    background: #edf8e7;
+    border: 1px solid #d5eacb;
+    color: #34772b;
+}
+
+.pp-error {
+    background: #fff1f1;
+    border: 1px solid #f3d0d0;
+    color: #b23c3c;
+}
+
+.pp-loading {
+    padding: 50px;
+    text-align: center;
+    color: #77847d;
+}
+
+/* PRIVACY */
+
+.pp-privacy {
+    padding: 18px 22px;
+    border-left: 3px solid #7bd653;
+    background: #f3f8f1;
+    border-radius: 8px;
+}
+
+.pp-privacy strong {
+    font-size: 13px;
+    color: #3c6540;
+}
+
+.pp-privacy p {
+    font-size: 12px;
+    line-height: 1.7;
+    color: #77847d;
+    margin: 6px 0 0;
+}
+
+/* RESPONSIVE */
+
+@media (max-width: 1000px) {
+    .pp-overview {
+        flex-wrap: wrap;
+    }
+
+    .pp-member {
+        border-left: none;
+        padding-left: 0;
+        width: 100%;
+    }
+}
+
+@media (max-width: 768px) {
+    .pp-header {
+        align-items: flex-start;
+        flex-direction: column;
+    }
+
+    .pp-header h1 {
+        font-size: 26px;
+    }
+
+    .pp-grid {
+        grid-template-columns: 1fr;
+        gap: 22px;
+    }
+
+    .pp-card,
+    .pp-overview {
+        padding: 20px;
+    }
+
+    .pp-avatar {
+        width: 65px;
+        height: 65px;
+        min-width: 65px;
+        font-size: 24px;
+    }
+
+    .pp-identity h2 {
+        font-size: 20px;
+    }
+
+    .pp-actions {
+        flex-wrap: wrap;
+    }
+}

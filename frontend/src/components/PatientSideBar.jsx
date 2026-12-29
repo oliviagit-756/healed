@@ -61,10 +61,17 @@ function PatientSidebar() {
 
                 <p className="patient-sidebar-heading">ACCOUNT</p>
 
-                <div className="patient-nav-link patient-nav-disabled">
-                    <span className="patient-nav-icon">♙</span>
-                    My Profile
-                </div>
+                <NavLink
+    to="/patient/profile"
+    className={({ isActive }) =>
+        isActive
+            ? "patient-nav-link active"
+            : "patient-nav-link"
+    }
+>
+    <span className="patient-nav-icon">♙</span>
+    My Profile
+</NavLink>
 
                 <button
                     className="patient-nav-link patient-logout-button"
