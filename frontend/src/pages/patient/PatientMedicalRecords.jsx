@@ -1,310 +1,746 @@
-import { useEffect, useState } from "react";
+
+import { useEffect, useMemo, useState } from "react";
 import api from "../../services/api";
 import "./PatientMedicalRecords.css";
- 
-function PatientMedicalRecords() {
-    const [readings, setReadings] = useState([]);
-    const [loading, setLoading] = useState(true);
-    const [submitting, setSubmitting] = useState(false);
-    const [error, setError] = useState("");
-    const [success, setSuccess] = useState("");
 
-    const [formData, setFormData] = useState({
-        systolic_bp: "",
-        diastolic_bp: "",
-        heart_rate: "",
-        spo2: "",
-        blood_glucose: "",
-        notes: ""
-    });
+const DEPARTMENTS = [
+    "All Departments",
+    "General Medicine",
+    "Dermatology",
+    "Pediatrics",
+    "Ophthalmology",
+    "Dentistry"
+];
 
-    const fetchReadings = async () => {
-        try {
-            const response = await api.get("/patient/health-readings");
+const FIELD_LABELS = {
+    systolic_bp: "Systolic Blood Pressure",
+    diastolic_bp: "Diastolic Blood Pressure",
+    heart_rate: "Heart Rate",
+    spo2: "Oxygen Saturation",
+    blood_glucose: "Blood Glucose",
+    glucose_type: "Glucose Type",
+    temperature: "Temperature",
+    respiratory_rate: "Respiratory Rate",
+    height_cm: "Height",
+    weight_kg: "Weight",
+    bmi: "BMI",
+    age_months: "Age in Months",
+    head_circumference_cm: "Head Circumference",
+    developmental_milestones: "Developmental Milestones",
+    vaccination_status: "Vaccination Status",
+    nutritional_status: "Nutritional Status",
+    feeding_pattern: "Feeding Pattern",
+    affected_area: "Affected Area",
+    skin_condition: "Skin Condition",
+    lesion_size_mm: "Lesion Size",
+    lesion_appearance: "Lesion Appearance",
+    itching_severity: "Itching Severity",
+    pain_severity: "Pain Severity",
+    symptom_duration: "Symptom Duration",
+    skin_type: "Skin Type",
+    allergies: "Allergies",
+    left_visual_acuity: "Left Eye Visual Acuity",
+    right_visual_acuity: "Right Eye Visual Acuity",
+    left_iop: "Left Eye Pressure",
+    right_iop: "Right Eye Pressure",
+    left_sphere: "Left Sphere",
+    right_sphere: "Right Sphere",
+    left_cylinder: "Left Cylinder",
+    right_cylinder: "Right Cylinder",
+    left_axis: "Left Axis",
+    right_axis: "Right Axis",
+    left_pupil_response: "Left Pupil Response",
+    right_pupil_response: "Right Pupil Response",
+    eye_condition: "Eye Condition",
+    tooth_number: "Tooth Number",
+    tooth_condition: "Tooth Condition",
+    gum_condition: "Gum Condition",
+    oral_hygiene: "Oral Hygiene",
+    procedure_performed: "Procedure Performed",
+    recommended_treatment: "Recommended Treatment",
+    notes: "Clinical Notes"
+};
 
-            const data = response.data;
+const HIDDEN_FIELDS = [
+    "record_id",
+    "consultation_id",
+    "recorded_at",
+    "created_at",
+    "updated_at",
+    "image_url",
+    "xray_url"
+];
 
-            const readingsArray = Array.isArray(data)
-                ? data
-                : data["health-readings"] ||
-                  data.health_readings ||
-                  data.readings ||
-                  [];
+function formatDate(value, includeTime = false) {
+    if (!value) return "Date unavailable";
 
-            setReadings(readingsArray);
-        } catch (err) {
-            setError(
-                err.response?.data?.detail ||
-                "Unable to fetch medical records."
-            );
-        } finally {
-            setLoading(false);
+    const date = new Date(value);
+
+    if (Number.isNaN(date.getTime())) {
+        return "Date unavailable";
+    }
+
+    return date.toLocaleString("en-IN", includeTime
+        ? {
+            day: "2-digit",
+            month: "short",
+            year: "numeric",
+            hour: "2-digit",
+            minute: "2-digit"
         }
-    };
+        : {
+            day: "2-digit",
+            month: "short",
+            year: "numeric"
+        }
+    );
+}
+
+function getFieldLabel(key) {
+    return FIELD_LABELS[key] ||
+        key.replace(/_/g, " ").replace(/\b\w/g, letter =>
+            letter.toUpperCase()
+        );
+}
+
+function hasValue(value) {
+    return value !== null &&
+        value !== undefined &&
+        value !== "";
+}
+
+function getRecords(consultation) {
+    return Array.isArray(consultation?.records)
+        ? consultation.records
+        : [];
+}
+
+function PatientMedicalRecords() {
+    const [consultations, setConsultations] = useState([]);
+    const [loading, setLoading] = useState(true);
+    const [error, setError] = useState("");
+
+    const [search, setSearch] = useState("");
+    const [selectedDepartment, setSelectedDepartment] =
+        useState("All Departments");
+
+    const [selectedConsultation, setSelectedConsultation] =
+        useState(null);
+
+    const [startDate, setStartDate] = useState("");
+    const [endDate, setEndDate] = useState("");
+
+    // =====================================================
+    // FETCH COMPLETED PATIENT CONSULTATIONS
+    // =====================================================
 
     useEffect(() => {
-        fetchReadings();
+        let active = true;
+
+        const fetchConsultations = async () => {
+            try {
+                setLoading(true);
+                setError("");
+
+                const response = await api.get("/patient/consultations");
+
+                if (!active) return;
+
+                const data = response.data;
+
+                setConsultations(
+                    Array.isArray(data.consultations)
+                        ? data.consultations
+                        : []
+                );
+            } catch (err) {
+                if (!active) return;
+
+                console.error("Medical records error:", err);
+
+                setError(
+                    err.response?.data?.detail ||
+                    "Unable to fetch your medical records."
+                );
+            } finally {
+                if (active) setLoading(false);
+            }
+        };
+
+        fetchConsultations();
+
+        return () => {
+            active = false;
+        };
     }, []);
 
-    const handleChange = (e) => {
-        const { name, value } = e.target;
+    // =====================================================
+    // CLOSE MODAL WITH ESCAPE
+    // =====================================================
 
-        setFormData(prev => ({
-            ...prev,
-            [name]: value
-        }));
-    };
-
-    const handleSubmit = async (e) => {
-        e.preventDefault();
-
-        setError("");
-        setSuccess("");
-
-        const numericFields = [
-            "systolic_bp",
-            "diastolic_bp",
-            "heart_rate",
-            "spo2",
-            "blood_glucose"
-        ];
-
-        for (const field of numericFields) {
-            if (formData[field] === "" || Number(formData[field]) <= 0) {
-                setError("Please enter valid values for all health readings.");
-                return;
+    useEffect(() => {
+        const handleEscape = (event) => {
+            if (event.key === "Escape") {
+                setSelectedConsultation(null);
             }
-        }
+        };
 
-        if (Number(formData.spo2) > 100) {
-            setError("SpO2 cannot be greater than 100%.");
-            return;
-        }
+        window.addEventListener("keydown", handleEscape);
 
-        setSubmitting(true);
+        return () => {
+            window.removeEventListener("keydown", handleEscape);
+        };
+    }, []);
 
-        try {
-            const payload = {
-                ...formData,
-                systolic_bp: Number(formData.systolic_bp),
-                diastolic_bp: Number(formData.diastolic_bp),
-                heart_rate: Number(formData.heart_rate),
-                spo2: Number(formData.spo2),
-                blood_glucose: Number(formData.blood_glucose)
-            };
+    // =====================================================
+    // SEARCH AND FILTER
+    // =====================================================
 
-            await api.post("/patient/health-readings", payload);
+    const filteredConsultations = useMemo(() => {
+        const query = search.trim().toLowerCase();
 
-            setSuccess("Your health reading has been saved successfully!");
+        return [...consultations]
+            .filter(consultation => {
+                if (
+                    selectedDepartment !== "All Departments" &&
+                    consultation.department !== selectedDepartment
+                ) {
+                    return false;
+                }
 
-            setFormData({
-                systolic_bp: "",
-                diastolic_bp: "",
-                heart_rate: "",
-                spo2: "",
-                blood_glucose: "",
-                notes: ""
-            });
+                if (startDate) {
+                    const consultationDate = new Date(
+                        consultation.consultation_date
+                    );
 
-            await fetchReadings();
+                    if (
+                        Number.isNaN(consultationDate.getTime()) ||
+                        consultationDate < new Date(`${startDate}T00:00:00`)
+                    ) {
+                        return false;
+                    }
+                }
 
-        } catch (err) {
-            setError(
-                err.response?.data?.detail ||
-                "Unable to save your health reading."
+                if (endDate) {
+                    const consultationDate = new Date(
+                        consultation.consultation_date
+                    );
+
+                    if (
+                        Number.isNaN(consultationDate.getTime()) ||
+                        consultationDate > new Date(`${endDate}T23:59:59`)
+                    ) {
+                        return false;
+                    }
+                }
+
+                if (!query) return true;
+
+                const searchableText = [
+                    consultation.consultation_id,
+                    consultation.doctor_name,
+                    consultation.department,
+                    consultation.chief_complaint,
+                    consultation.diagnosis,
+                    consultation.prescription,
+                    consultation.treatment_plan
+                ]
+                    .filter(hasValue)
+                    .join(" ")
+                    .toLowerCase();
+
+                return searchableText.includes(query);
+            })
+            .sort((a, b) =>
+                new Date(b.consultation_date) -
+                new Date(a.consultation_date)
             );
-        } finally {
-            setSubmitting(false);
-        }
+    }, [
+        consultations,
+        search,
+        selectedDepartment,
+        startDate,
+        endDate
+    ]);
+
+    const resetFilters = () => {
+        setSearch("");
+        setSelectedDepartment("All Departments");
+        setStartDate("");
+        setEndDate("");
     };
+
+    // =====================================================
+    // LOADING STATE
+    // =====================================================
+
+    if (loading) {
+        return (
+            <div className="medical-records-page">
+                <div className="mr-loading">
+                    <div className="mr-spinner"></div>
+                    <p>Loading your medical records...</p>
+                </div>
+            </div>
+        );
+    }
+
+    // =====================================================
+    // MAIN PAGE
+    // =====================================================
 
     return (
         <div className="medical-records-page">
 
+            {/* HEADER */}
+
             <div className="medical-records-header">
-                <h1>Medical Records</h1>
-                <p>Record and monitor your health readings.</p>
+                <div>
+                    <h1>Medical Records</h1>
+                </div>
+
+                <div className="mr-total-card">
+                    <span>Total Consultations</span>
+                    <strong>{consultations.length}</strong>
+                </div>
             </div>
 
-            <section className="reading-form-section">
+            {/* ERROR */}
 
-                <h2>Add New Health Reading</h2>
+            {error && (
+                <div className="mr-error">
+                    {error}
+                </div>
+            )}
 
-                <form onSubmit={handleSubmit}>
+            {/* DEPARTMENT FILTER */}
 
-                    <div className="reading-form-grid">
+            <section className="mr-filter-section">
 
-                        <div className="reading-input-group">
-                            <label>Systolic BP (mmHg)</label>
-                            <input
-                                type="number"
-                                name="systolic_bp"
-                                value={formData.systolic_bp}
-                                onChange={handleChange}
-                                placeholder="e.g. 120"
-                                min="1"
-                                required
-                            />
-                        </div>
+                <div className="mr-section-title">
+                    <h2>Find Medical Records</h2>
+                    <p>Search and filter your completed consultations.</p>
+                </div>
 
-                        <div className="reading-input-group">
-                            <label>Diastolic BP (mmHg)</label>
-                            <input
-                                type="number"
-                                name="diastolic_bp"
-                                value={formData.diastolic_bp}
-                                onChange={handleChange}
-                                placeholder="e.g. 80"
-                                min="1"
-                                required
-                            />
-                        </div>
+                <div className="mr-search-box">
+                    <span className="mr-search-icon">⌕</span>
 
-                        <div className="reading-input-group">
-                            <label>Heart Rate (bpm)</label>
-                            <input
-                                type="number"
-                                name="heart_rate"
-                                value={formData.heart_rate}
-                                onChange={handleChange}
-                                placeholder="e.g. 75"
-                                min="1"
-                                required
-                            />
-                        </div>
+                    <input
+                        type="text"
+                        placeholder="Search doctor, diagnosis, department or consultation ID..."
+                        value={search}
+                        onChange={e => setSearch(e.target.value)}
+                    />
+                </div>
 
-                        <div className="reading-input-group">
-                            <label>SpO2 (%)</label>
-                            <input
-                                type="number"
-                                name="spo2"
-                                value={formData.spo2}
-                                onChange={handleChange}
-                                placeholder="e.g. 98"
-                                min="1"
-                                max="100"
-                                required
-                            />
-                        </div>
+                <div className="mr-filter-grid">
 
-                        <div className="reading-input-group">
-                            <label>Blood Glucose (mg/dL)</label>
-                            <input
-                                type="number"
-                                name="blood_glucose"
-                                value={formData.blood_glucose}
-                                onChange={handleChange}
-                                placeholder="e.g. 100"
-                                min="1"
-                                required
-                            />
-                        </div>
+                    <div className="mr-filter-group">
+                        <label>Department</label>
 
+                        <select
+                            value={selectedDepartment}
+                            onChange={e =>
+                                setSelectedDepartment(e.target.value)
+                            }
+                        >
+                            {DEPARTMENTS.map(department => (
+                                <option
+                                    key={department}
+                                    value={department}
+                                >
+                                    {department}
+                                </option>
+                            ))}
+                        </select>
                     </div>
 
-                    <div className="reading-input-group notes-group">
-                        <label>Additional Notes (Optional)</label>
-                        <textarea
-                            name="notes"
-                            value={formData.notes}
-                            onChange={handleChange}
-                            placeholder="Enter any additional health information..."
-                            rows="4"
+                    <div className="mr-filter-group">
+                        <label>From Date</label>
+
+                        <input
+                            type="date"
+                            value={startDate}
+                            max={endDate || undefined}
+                            onChange={e => setStartDate(e.target.value)}
                         />
                     </div>
 
-                    {error && (
-                        <p className="medical-error">{error}</p>
-                    )}
+                    <div className="mr-filter-group">
+                        <label>To Date</label>
 
-                    {success && (
-                        <p className="medical-success">{success}</p>
-                    )}
+                        <input
+                            type="date"
+                            value={endDate}
+                            min={startDate || undefined}
+                            onChange={e => setEndDate(e.target.value)}
+                        />
+                    </div>
 
                     <button
-                        type="submit"
-                        disabled={submitting}
-                        className="submit-reading-btn"
+                        type="button"
+                        className="mr-reset-btn"
+                        onClick={resetFilters}
                     >
-                        {submitting ? "Saving..." : "Save Health Reading"}
+                        Reset Filters
                     </button>
 
-                </form>
+                </div>
+
             </section>
 
-            <section className="reading-history-section">
+            {/* RECORD LIST */}
 
-                <h2>Previous Health Readings</h2>
+            <section className="mr-history-section">
 
-                {loading ? (
-                    <p>Loading medical records...</p>
-                ) : readings.length === 0 ? (
-                    <p>No medical records available yet.</p>
+                <div className="mr-history-heading">
+                    <div>
+                        <h2>Consultation History</h2>
+                        <p>
+                            {filteredConsultations.length} records found
+                        </p>
+                    </div>
+                </div>
+
+                {filteredConsultations.length === 0 ? (
+                    <div className="mr-empty">
+                        <div className="mr-empty-icon">+</div>
+
+                        <h3>No medical records found</h3>
+
+                        <p>
+                            {consultations.length === 0
+                                ? "Your completed doctor consultations will appear here."
+                                : "Try changing your search or filter criteria."}
+                        </p>
+
+                        {consultations.length > 0 && (
+                            <button
+                                type="button"
+                                className="mr-reset-btn"
+                                onClick={resetFilters}
+                            >
+                                Clear Filters
+                            </button>
+                        )}
+                    </div>
                 ) : (
-                    <div className="reading-history-list">
+                    <div className="mr-record-list">
 
-                        {readings.map((reading, index) => (
-                            <div
-                                className="reading-history-card"
-                                key={reading.reading_id || index}
+                        {filteredConsultations.map((consultation) => (
+                            <article
+                                className="mr-record-card"
+                                key={consultation.consultation_id}
                             >
 
-                                <div className="reading-card-header">
-                                    <h3>Health Reading #{index + 1}</h3>
+                                <div className="mr-record-top">
+
+                                    <div className="mr-record-department">
+                                        <div className="mr-record-icon">
+                                            <span>+</span>
+                                        </div>
+
+                                        <div>
+                                            <h3>{consultation.department}</h3>
+
+                                            <span>
+                                                Consultation #
+                                                {consultation.consultation_id}
+                                            </span>
+                                        </div>
+                                    </div>
+
+                                    <span className="mr-completed-status">
+                                        Completed
+                                    </span>
+
+                                </div>
+
+                                <div className="mr-record-info">
+
+                                    <div>
+                                        <span>Consultation Date</span>
+                                        <strong>
+                                            {formatDate(
+                                                consultation.consultation_date
+                                            )}
+                                        </strong>
+                                    </div>
+
+                                    <div>
+                                        <span>Doctor</span>
+                                        <strong>
+                                            {consultation.doctor_name || "—"}
+                                        </strong>
+                                    </div>
+
+                                    <div>
+                                        <span>Chief Complaint</span>
+                                        <strong>
+                                            {consultation.chief_complaint || "—"}
+                                        </strong>
+                                    </div>
+
+                                    <div>
+                                        <span>Diagnosis</span>
+                                        <strong>
+                                            {consultation.diagnosis || "—"}
+                                        </strong>
+                                    </div>
+
+                                </div>
+
+                                <div className="mr-record-footer">
 
                                     <span>
-                                        {reading.recorded_at
-                                            ? new Date(
-                                                reading.recorded_at
-                                              ).toLocaleString()
-                                            : "Date unavailable"}
+                                        {getRecords(consultation).length} clinical
+                                        record(s)
                                     </span>
-                                </div>
 
-                                <div className="reading-history-grid">
-
-                                    <div>
-                                        <span>Blood Pressure</span>
-                                        <strong>
-                                            {reading.systolic_bp}/
-                                            {reading.diastolic_bp} mmHg
-                                        </strong>
-                                    </div>
-
-                                    <div>
-                                        <span>Heart Rate</span>
-                                        <strong>
-                                            {reading.heart_rate} bpm
-                                        </strong>
-                                    </div>
-
-                                    <div>
-                                        <span>SpO2</span>
-                                        <strong>{reading.spo2}%</strong>
-                                    </div>
-
-                                    <div>
-                                        <span>Blood Glucose</span>
-                                        <strong>
-                                            {reading.blood_glucose} mg/dL
-                                        </strong>
-                                    </div>
+                                    <button
+                                        type="button"
+                                        className="mr-view-btn"
+                                        onClick={() =>
+                                            setSelectedConsultation(consultation)
+                                        }
+                                    >
+                                        View Full Record
+                                        <span>→</span>
+                                    </button>
 
                                 </div>
 
-                                {reading.notes && (
-                                    <div className="reading-notes">
-                                        <strong>Notes:</strong> {reading.notes}
-                                    </div>
-                                )}
-
-                            </div>
+                            </article>
                         ))}
 
                     </div>
                 )}
 
             </section>
+
+            {/* FULL CONSULTATION DETAILS MODAL */}
+
+            {selectedConsultation && (
+                <div
+                    className="mr-modal-overlay"
+                    onClick={() => setSelectedConsultation(null)}
+                >
+                    <div
+                        className="mr-modal"
+                        role="dialog"
+                        aria-modal="true"
+                        aria-labelledby="mr-modal-title"
+                        onClick={e => e.stopPropagation()}
+                    >
+
+                        <div className="mr-modal-header">
+
+                            <div>
+                                <p>MEDICAL CONSULTATION</p>
+
+                                <h2 id="mr-modal-title">
+                                    {selectedConsultation.department}
+                                </h2>
+
+                                <span>
+                                    Consultation #
+                                    {selectedConsultation.consultation_id}
+                                </span>
+                            </div>
+
+                            <button
+                                type="button"
+                                className="mr-close-btn"
+                                aria-label="Close"
+                                onClick={() => setSelectedConsultation(null)}
+                            >
+                                ×
+                            </button>
+
+                        </div>
+
+                        <div className="mr-modal-body">
+
+                            {/* GENERAL INFORMATION */}
+
+                            <section className="mr-detail-section">
+                                <h3>Consultation Information</h3>
+
+                                <div className="mr-detail-grid">
+
+                                    <div className="mr-detail-item">
+                                        <span>Doctor</span>
+                                        <strong>
+                                            {selectedConsultation.doctor_name || "—"}
+                                        </strong>
+                                    </div>
+
+                                    <div className="mr-detail-item">
+                                        <span>Department</span>
+                                        <strong>
+                                            {selectedConsultation.department}
+                                        </strong>
+                                    </div>
+
+                                    <div className="mr-detail-item">
+                                        <span>Consultation Date</span>
+                                        <strong>
+                                            {formatDate(
+                                                selectedConsultation.consultation_date,
+                                                true
+                                            )}
+                                        </strong>
+                                    </div>
+
+                                    <div className="mr-detail-item">
+                                        <span>Follow-up Date</span>
+                                        <strong>
+                                            {selectedConsultation.follow_up_date
+                                                ? formatDate(
+                                                    selectedConsultation.follow_up_date
+                                                )
+                                                : "Not scheduled"}
+                                        </strong>
+                                    </div>
+
+                                </div>
+                            </section>
+
+                            {/* CLINICAL DETAILS */}
+
+                            <section className="mr-detail-section">
+                                <h3>Clinical Information</h3>
+
+                                <div className="mr-text-detail">
+                                    <span>Chief Complaint</span>
+                                    <p>
+                                        {selectedConsultation.chief_complaint ||
+                                            "Not recorded"}
+                                    </p>
+                                </div>
+
+                                <div className="mr-text-detail">
+                                    <span>Diagnosis</span>
+                                    <p>
+                                        {selectedConsultation.diagnosis ||
+                                            "Not recorded"}
+                                    </p>
+                                </div>
+
+                                <div className="mr-text-detail">
+                                    <span>Clinical Notes</span>
+                                    <p>
+                                        {selectedConsultation.clinical_notes ||
+                                            "No clinical notes available"}
+                                    </p>
+                                </div>
+                            </section>
+
+                            {/* PRESCRIPTION */}
+
+                            <section className="mr-detail-section">
+                                <h3>Prescription</h3>
+
+                                <div className="mr-text-detail">
+                                    <p>
+                                        {selectedConsultation.prescription ||
+                                            "No prescription recorded"}
+                                    </p>
+                                </div>
+                            </section>
+
+                            {/* TREATMENT PLAN */}
+
+                            <section className="mr-detail-section">
+                                <h3>Treatment Plan</h3>
+
+                                <div className="mr-text-detail">
+                                    <p>
+                                        {selectedConsultation.treatment_plan ||
+                                            "No treatment plan recorded"}
+                                    </p>
+                                </div>
+                            </section>
+
+                            {/* SPECIALTY RECORDS */}
+
+                            <section className="mr-detail-section">
+                                <h3>Specialty Clinical Records</h3>
+
+                                {getRecords(selectedConsultation).length > 0 ? (
+                                    getRecords(selectedConsultation).map(
+                                        (record, index) => (
+                                            <div
+                                                className="mr-clinical-record"
+                                                key={record.record_id || index}
+                                            >
+
+                                                <div className="mr-clinical-record-header">
+                                                    <h4>
+                                                        Clinical Record {index + 1}
+                                                    </h4>
+
+                                                    <span>
+                                                        {formatDate(
+                                                            record.recorded_at,
+                                                            true
+                                                        )}
+                                                    </span>
+                                                </div>
+
+                                                <div className="mr-detail-grid">
+
+                                                    {Object.entries(record)
+                                                        .filter(([key, value]) =>
+                                                            !HIDDEN_FIELDS.includes(key) &&
+                                                            hasValue(value)
+                                                        )
+                                                        .map(([key, value]) => (
+                                                            <div
+                                                                className="mr-detail-item"
+                                                                key={key}
+                                                            >
+                                                                <span>
+                                                                    {getFieldLabel(key)}
+                                                                </span>
+
+                                                                <strong>
+                                                                    {String(value)}
+                                                                </strong>
+                                                            </div>
+                                                        ))}
+
+                                                </div>
+
+                                            </div>
+                                        )
+                                    )
+                                ) : (
+                                    <p className="mr-no-data">
+                                        No specialty-specific measurements
+                                        were recorded for this consultation.
+                                    </p>
+                                )}
+
+                            </section>
+
+                        </div>
+
+                        <div className="mr-modal-footer">
+
+                            <button
+                                type="button"
+                                className="mr-close-action"
+                                onClick={() => setSelectedConsultation(null)}
+                            >
+                                Close Record
+                            </button>
+
+                        </div>
+
+                    </div>
+                </div>
+            )}
 
         </div>
     );

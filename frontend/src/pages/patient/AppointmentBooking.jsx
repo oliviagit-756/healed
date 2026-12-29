@@ -1,5 +1,5 @@
 
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import api from "../../services/api";
 import "./AppointmentBooking.css";
 
@@ -11,23 +11,38 @@ const emptyForm = {
     reason: ""
 };
 
-function getToday() {
-    const now = new Date();
+const WEEKDAYS = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
 
-    return `${now.getFullYear()}-${String(
-        now.getMonth() + 1
-    ).padStart(2, "0")}-${String(
-        now.getDate()
-    ).padStart(2, "0")}`;
+function dateKey(date) {
+    return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}-${String(date.getDate()).padStart(2, "0")}`;
 }
 
-function formatTime(time) {
-    const [hours, minutes] = time.split(":");
-    const hour = Number(hours);
+function parseDate(value) {
+    if (!value) return null;
+    const parts = String(value).slice(0, 10).split("-").map(Number);
+    if (parts.length !== 3 || parts.some(Number.isNaN)) return null;
+    return new Date(parts[0], parts[1] - 1, parts[2]);
+}
 
-    return `${hour % 12 || 12}:${minutes} ${
-        hour >= 12 ? "PM" : "AM"
-    }`;
+function formatDate(value) {
+    const date = parseDate(value);
+    if (!date) return "Date unavailable";
+    return date.toLocaleDateString("en-IN", {
+        day: "numeric",
+        month: "short",
+        year: "numeric"
+    });
+}
+
+function formatTime(value) {
+    if (!value) return "Time unavailable";
+    const [hours, minutes] = String(value).split(":");
+    const hour = Number(hours);
+    return `${hour % 12 || 12}:${minutes || "00"} ${hour >= 12 ? "PM" : "AM"}`;
+}
+
+function getToday() {
+    return dateKey(new Date());
 }
 
 function AppointmentBooking() {
@@ -43,10 +58,19 @@ function AppointmentBooking() {
     const [error, setError] = useState("");
     const [success, setSuccess] = useState("");
     const [rescheduleId, setRescheduleId] = useState(null);
+    const [activeTab, setActiveTab] = useState("upcoming");
+
+    const [calendarMonth, setCalendarMonth] = useState(() => {
+        const now = new Date();
+        return new Date(now.getFullYear(), now.getMonth(), 1);
+    });
+
+    const selectedDoctor = doctors.find(
+        doctor => String(doctor.doctor_id) === String(formData.doctor_id)
+    );
 
     const fetchAppointments = async () => {
         const response = await api.get("/patient/appointments");
-
         setAppointments(response.data.appointments || []);
     };
 
@@ -54,13 +78,11 @@ function AppointmentBooking() {
         const fetchData = async () => {
             try {
                 const response = await api.get("/doctors");
-
                 setDoctors(
                     Array.isArray(response.data)
                         ? response.data
                         : response.data.doctors || []
                 );
-
                 await fetchAppointments();
             } catch (err) {
                 setError(
@@ -79,14 +101,15 @@ function AppointmentBooking() {
         let active = true;
 
         setSlots([]);
-        setLoadingSlots(false);
 
         if (!formData.doctor_id || !formData.appointment_date) {
-            return;
+            setLoadingSlots(false);
+            return undefined;
         }
 
         const fetchSlots = async () => {
             setLoadingSlots(true);
+            setError("");
 
             try {
                 const response = await api.get(
@@ -98,9 +121,10 @@ function AppointmentBooking() {
                 }
             } catch (err) {
                 if (active) {
+                    setSlots([]);
                     setError(
                         err.response?.data?.detail ||
-                        "Unable to load available slots."
+                        "Unable to load available time slots."
                     );
                 }
             } finally {
@@ -115,21 +139,99 @@ function AppointmentBooking() {
         };
     }, [formData.doctor_id, formData.appointment_date]);
 
-    const handleChange = (e) => {
-        const { name, value } = e.target;
+    const calendarDays = useMemo(() => {
+        const year = calendarMonth.getFullYear();
+        const month = calendarMonth.getMonth();
+        const firstDay = new Date(year, month, 1);
+        const mondayOffset = (firstDay.getDay() + 6) % 7;
+        const daysInMonth = new Date(year, month + 1, 0).getDate();
+        const totalCells = Math.ceil((mondayOffset + daysInMonth) / 7) * 7;
+
+        return Array.from({ length: totalCells }, (_, index) => {
+            const dayNumber = index - mondayOffset + 1;
+            const date = new Date(year, month, dayNumber);
+
+            return {
+                date,
+                key: dateKey(date),
+                inMonth: date.getMonth() === month,
+                day: date.getDate()
+            };
+        });
+    }, [calendarMonth]);
+
+    const groupedSlots = useMemo(() => {
+        const groups = {
+            Morning: [],
+            Afternoon: [],
+            Evening: []
+        };
+
+        slots.forEach(slot => {
+            const hour = Number(String(slot).split(":")[0]);
+
+            if (hour < 12) groups.Morning.push(slot);
+            else if (hour < 17) groups.Afternoon.push(slot);
+            else groups.Evening.push(slot);
+        });
+
+        return groups;
+    }, [slots]);
+
+    const handleDoctorSelect = (doctor) => {
+        setError("");
+        setSuccess("");
+        setFormData(prev => ({
+            ...prev,
+            doctor_id: String(doctor.doctor_id),
+            appointment_date: "",
+            appointment_time: ""
+        }));
+        setSlots([]);
+    };
+
+    const handleDateSelect = (date) => {
+        if (date < getToday()) return;
 
         setError("");
         setSuccess("");
-
         setFormData(prev => ({
             ...prev,
-            [name]: value,
-            ...(
-                name === "doctor_id" ||
-                name === "appointment_date"
-                    ? { appointment_time: "" }
-                    : {}
+            appointment_date: date,
+            appointment_time: ""
+        }));
+    };
+
+    const handleMonthChange = (direction) => {
+        setCalendarMonth(prev =>
+            new Date(
+                prev.getFullYear(),
+                prev.getMonth() + direction,
+                1
             )
+        );
+    };
+
+    const handleTimeSelect = (slot) => {
+        setFormData(prev => ({
+            ...prev,
+            appointment_time: slot
+        }));
+        setError("");
+        setSuccess("");
+    };
+
+    const handleReasonChange = (event) => {
+        setFormData(prev => ({
+            ...prev,
+            reason: event.target.value
+        }));
+    };
+
+    const handleTypeSelect = (type) => {
+        setFormData(prev => ({
+            ...prev,
+            appointment_type: type
         }));
     };
 
@@ -137,16 +239,27 @@ function AppointmentBooking() {
         setFormData({ ...emptyForm });
         setRescheduleId(null);
         setSlots([]);
+        setError("");
+        setSuccess("");
     };
 
-    const handleSubmit = async (e) => {
-        e.preventDefault();
-
+    const handleSubmit = async (event) => {
+        event.preventDefault();
         setError("");
         setSuccess("");
 
-        if (!formData.appointment_time) {
-            setError("Please select an available time slot.");
+        if (!formData.doctor_id) {
+            setError("Please select a doctor.");
+            return;
+        }
+
+        if (!formData.appointment_date || !formData.appointment_time) {
+            setError("Please select an appointment date and time.");
+            return;
+        }
+
+        if (rescheduleId === null && !formData.reason.trim()) {
+            setError("Please enter the reason for your appointment.");
             return;
         }
 
@@ -164,21 +277,15 @@ function AppointmentBooking() {
                     }
                 );
             } else {
-                response = await api.post(
-                    "/patient/appointments",
-                    {
-                        ...formData,
-                        doctor_id: Number(formData.doctor_id)
-                    }
-                );
+                response = await api.post("/patient/appointments", {
+                    ...formData,
+                    doctor_id: Number(formData.doctor_id)
+                });
             }
 
-            setSuccess(response.data.message);
-
+            setSuccess(response.data.message || "Appointment saved successfully.");
             resetForm();
-
             await fetchAppointments();
-
         } catch (err) {
             setError(
                 err.response?.data?.detail ||
@@ -192,16 +299,21 @@ function AppointmentBooking() {
     const handleReschedule = (appointment) => {
         setError("");
         setSuccess("");
-
         setRescheduleId(appointment.appointment_id);
 
         setFormData({
             doctor_id: String(appointment.doctor_id),
             appointment_date: "",
             appointment_time: "",
-            appointment_type: appointment.appointment_type,
+            appointment_type: appointment.appointment_type || "Consultation",
             reason: appointment.reason || ""
         });
+
+        setCalendarMonth(new Date(
+            new Date().getFullYear(),
+            new Date().getMonth(),
+            1
+        ));
 
         window.scrollTo({ top: 0, behavior: "smooth" });
     };
@@ -222,14 +334,9 @@ function AppointmentBooking() {
                 `/patient/appointments/${appointmentId}/cancel`
             );
 
-            setSuccess(response.data.message);
-
-            if (rescheduleId === appointmentId) {
-                resetForm();
-            }
-
+            setSuccess(response.data.message || "Appointment cancelled.");
+            if (rescheduleId === appointmentId) resetForm();
             await fetchAppointments();
-
         } catch (err) {
             setError(
                 err.response?.data?.detail ||
@@ -241,309 +348,455 @@ function AppointmentBooking() {
     };
 
     const canModify = (appointment) => {
-        const appointmentDateTime = new Date(
-            `${appointment.appointment_date}T${appointment.appointment_time}`
-        );
+        const appointmentDate = parseDate(appointment.appointment_date);
+        if (!appointmentDate) return false;
+
+        const [hours, minutes] = String(appointment.appointment_time || "00:00")
+            .split(":")
+            .map(Number);
+
+        appointmentDate.setHours(hours || 0, minutes || 0, 0, 0);
 
         return (
-            ["Pending", "Accepted", "Confirmed"].includes(
-                appointment.status
-            ) &&
-            appointmentDateTime > new Date()
+            ["Pending", "Accepted", "Confirmed"].includes(appointment.status) &&
+            appointmentDate > new Date()
         );
     };
 
+    const today = getToday();
+
+    const filteredAppointments = appointments.filter(appointment => {
+        const date = parseDate(appointment.appointment_date);
+        const isUpcoming = date && dateKey(date) >= today &&
+            !["Completed", "Cancelled", "Rejected"].includes(appointment.status);
+
+        if (activeTab === "upcoming") return isUpcoming;
+        if (activeTab === "completed") return appointment.status === "Completed";
+        return ["Cancelled", "Rejected"].includes(appointment.status);
+    });
+
     if (loading) {
-        return <p>Loading appointments...</p>;
+        return (
+            <div className="appointment-loading">
+                <div className="appointment-spinner" />
+                <p>Loading your appointments...</p>
+            </div>
+        );
     }
 
     return (
         <div className="appointment-page">
-
             <header className="appointment-header">
-                <h1>Appointments</h1>
-                <p>Book and manage your doctor appointments.</p>
+                <div>
+                    <h1>Appointments</h1>
+                    <p>Choose your doctor, date and preferred time.</p>
+                </div>
+              
             </header>
 
-            {error && (
-                <p className="appointment-error">
-                    {typeof error === "string"
-                        ? error
-                        : "Please check the appointment details."}
-                </p>
-            )}
+            {error && <div className="appointment-alert error">{error}</div>}
+            {success && <div className="appointment-alert success">{success}</div>}
 
-            {success && (
-                <p className="appointment-success">
-                    {success}
-                </p>
-            )}
+            <section className="booking-panel">
+                <div className="booking-panel-heading">
+                    <div>
+                        <h2>
+                            {rescheduleId ? "Reschedule appointment" : "Book an appointment"}
+                        </h2>
+                        <p>Follow the steps below to reserve your visit.</p>
+                    </div>
+                    {rescheduleId && (
+                        <button className="text-button" type="button" onClick={resetForm}>
+                            Discard changes
+                        </button>
+                    )}
+                </div>
 
-            <section className="appointment-section">
-
-                <h2>
-                    {rescheduleId !== null
-                        ? "Reschedule Appointment"
-                        : "Book New Appointment"}
-                </h2>
-
-                <form onSubmit={handleSubmit}>
-
-                    <div className="appointment-form-grid">
-
-                        <div className="appointment-field">
-                            <label>Select Doctor</label>
-
-                            <select
-                                name="doctor_id"
-                                value={formData.doctor_id}
-                                onChange={handleChange}
-                                disabled={rescheduleId !== null || submitting}
-                                required
-                            >
-                                <option value="">Choose a doctor</option>
-
-                                {doctors.map(doctor => (
-                                    <option
-                                        key={doctor.doctor_id}
-                                        value={doctor.doctor_id}
-                                    >
-                                        {doctor.full_name}
-                                        {doctor.specialization
-                                            ? ` - ${doctor.specialization}`
-                                            : ""}
-                                    </option>
-                                ))}
-                            </select>
+                <div className="booking-step">
+                    <div className="step-heading">
+                        <span className="step-number">1</span>
+                        <div>
+                            <h3>Choose your doctor</h3>
+                            <p>Select the specialist you would like to consult.</p>
                         </div>
-
-                        <div className="appointment-field">
-                            <label>Appointment Date</label>
-
-                            <input
-                                type="date"
-                                name="appointment_date"
-                                min={getToday()}
-                                value={formData.appointment_date}
-                                onChange={handleChange}
-                                required
-                            />
-                        </div>
-
                     </div>
 
-                    <div className="appointment-field">
-                        <label>Available Time Slots</label>
+                    <div className="doctor-selection">
+                        {doctors.map(doctor => {
+                            const selected =
+                                String(doctor.doctor_id) === String(formData.doctor_id);
 
-                        {!formData.doctor_id ||
-                        !formData.appointment_date ? (
-                            <p>Select a doctor and date first.</p>
-                        ) : loadingSlots ? (
-                            <p>Loading available slots...</p>
-                        ) : slots.length === 0 ? (
-                            <p>No available slots on this date.</p>
-                        ) : (
-                            <div className="appointment-slots">
+                            return (
+                                <button
+                                    type="button"
+                                    key={doctor.doctor_id}
+                                    className={`doctor-choice ${selected ? "selected" : ""}`}
+                                    onClick={() => handleDoctorSelect(doctor)}
+                                    disabled={rescheduleId !== null || submitting}
+                                >
+                                    <span className="doctor-avatar">
+                                        {(doctor.full_name || "D")
+                                            .replace(/^Dr\.?\s*/i, "")
+                                            .charAt(0)
+                                            .toUpperCase()}
+                                    </span>
+                                    <span className="doctor-choice-info">
+                                        <strong>{doctor.full_name}</strong>
+                                        <small>
+                                            {doctor.specialization || doctor.department || "Medical Specialist"}
+                                        </small>
+                                    </span>
+                                    <span className="doctor-check">
+                                        {selected ? "✓" : "+"}
+                                    </span>
+                                </button>
+                            );
+                        })}
+                    </div>
+                    {doctors.length === 0 && (
+                        <p className="calendar-hint">No doctors are available at the moment.</p>
+                    )}
+                </div>
 
-                                {slots.map(slot => (
+                <div className="booking-divider" />
+
+                <div className="booking-step">
+                    <div className="step-heading">
+                        <span className="step-number">2</span>
+                        <div>
+                            <h3>Select a date</h3>
+                            <p>
+                                {selectedDoctor
+                                    ? `Choose a date for your visit with ${selectedDoctor.full_name}.`
+                                    : "Select a doctor first to view the calendar."}
+                            </p>
+                        </div>
+                    </div>
+
+                    <div className={`calendar-layout ${!selectedDoctor ? "locked" : ""}`}>
+                        <div className="calendar-card">
+                            <div className="calendar-top">
+                                <div>
+                                    <strong>
+                                        {calendarMonth.toLocaleDateString("en-IN", {
+                                            month: "long",
+                                            year: "numeric"
+                                        })}
+                                    </strong>
+                                    <small>Choose your preferred day</small>
+                                </div>
+                                <div className="calendar-navigation">
                                     <button
                                         type="button"
-                                        key={slot}
-                                        className={
-                                            formData.appointment_time === slot
-                                                ? "slot-button selected"
-                                                : "slot-button"
-                                        }
-                                        onClick={() =>
-                                            setFormData(prev => ({
-                                                ...prev,
-                                                appointment_time: slot
-                                            }))
+                                        aria-label="Previous month"
+                                        onClick={() => handleMonthChange(-1)}
+                                        disabled={
+                                            !selectedDoctor ||
+                                            new Date(calendarMonth.getFullYear(), calendarMonth.getMonth(), 1) <=
+                                            new Date(new Date().getFullYear(), new Date().getMonth(), 1)
                                         }
                                     >
-                                        {formatTime(slot)}
+                                        ‹
                                     </button>
-                                ))}
-
+                                    <button
+                                        type="button"
+                                        aria-label="Next month"
+                                        onClick={() => handleMonthChange(1)}
+                                        disabled={!selectedDoctor}
+                                    >
+                                        ›
+                                    </button>
+                                </div>
                             </div>
-                        )}
+
+                            <div className="calendar-grid weekday-row">
+                                {WEEKDAYS.map(day => (
+                                    <span key={day}>{day}</span>
+                                ))}
+                            </div>
+
+                            <div className="calendar-grid date-grid">
+                                {calendarDays.map(item => {
+                                    const isPast = item.key < today;
+                                    const isToday = item.key === today;
+                                    const isSelected =
+                                        item.key === formData.appointment_date;
+
+                                    return (
+                                        <button
+                                            type="button"
+                                            key={item.key}
+                                            className={[
+                                                "calendar-date",
+                                                !item.inMonth ? "outside-month" : "",
+                                                isPast ? "past-date" : "",
+                                                isToday ? "today-date" : "",
+                                                isSelected ? "selected-date" : ""
+                                            ].join(" ")}
+                                            disabled={!selectedDoctor || isPast || !item.inMonth}
+                                            onClick={() => handleDateSelect(item.key)}
+                                        >
+                                            {item.day}
+                                            {isToday && <i />}
+                                        </button>
+                                    );
+                                })}
+                            </div>
+
+                            <div className="calendar-legend">
+                                <span><i className="legend-today" /> Today</span>
+                                <span><i className="legend-selected" /> Selected</span>
+                            </div>
+                        </div>
+
+                        
+                    </div>
+                </div>
+
+                <div className="booking-divider" />
+
+                <div className="booking-step">
+                    <div className="step-heading">
+                        <span className="step-number">3</span>
+                        <div>
+                            <h3>Choose a time slot</h3>
+                            <p>Available slots are displayed based on the selected doctor's schedule.</p>
+                        </div>
                     </div>
 
-                    {rescheduleId === null && (
-                        <>
-                            <div className="appointment-field">
-                                <label>Appointment Type</label>
+                    {!selectedDoctor ? (
+                        <div className="slot-placeholder">
+                            Select a doctor to continue.
+                        </div>
+                    ) : !formData.appointment_date ? (
+                        <div className="slot-placeholder">
+                            <span>◷</span>
+                            Select a date on the calendar to view available time slots.
+                        </div>
+                    ) : loadingSlots ? (
+                        <div className="slot-placeholder">
+                            <div className="appointment-spinner small" />
+                            Checking available time slots...
+                        </div>
+                    ) : slots.length === 0 ? (
+                        <div className="slot-placeholder">
+                            <span>◷</span>
+                            No available slots for this date. Please choose another date.
+                        </div>
+                    ) : (
+                        <div className="time-slot-groups">
+                            {Object.entries(groupedSlots).map(([period, periodSlots]) =>
+                                periodSlots.length > 0 && (
+                                    <div className="time-period" key={period}>
+                                        <h4>{period}</h4>
+                                        <div className="time-slot-grid">
+                                            {periodSlots.map(slot => (
+                                                <button
+                                                    type="button"
+                                                    key={slot}
+                                                    className={`time-slot ${formData.appointment_time === slot ? "selected" : ""}`}
+                                                    onClick={() => handleTimeSelect(slot)}
+                                                >
+                                                    {formatTime(slot)}
+                                                </button>
+                                            ))}
+                                        </div>
+                                    </div>
+                                )
+                            )}
+                        </div>
+                    )}
+                </div>
 
-                                <select
-                                    name="appointment_type"
-                                    value={formData.appointment_type}
-                                    onChange={handleChange}
-                                    required
-                                >
-                                    <option value="Consultation">
-                                        Consultation
-                                    </option>
+                <div className="booking-divider" />
 
-                                    <option value="Follow-up">
-                                        Follow-up
-                                    </option>
-
-                                    <option value="General Checkup">
-                                        General Checkup
-                                    </option>
-                                </select>
+                <form onSubmit={handleSubmit}>
+                    <div className="booking-step">
+                        <div className="step-heading">
+                            <span className="step-number">4</span>
+                            <div>
+                                <h3>Appointment details</h3>
+                                <p>Tell us a little about the purpose of your visit.</p>
                             </div>
+                        </div>
 
-                            <div className="appointment-field">
-                                <label>Reason for Appointment</label>
+                        {rescheduleId === null && (
+                            <>
+                                <div className="appointment-type-grid">
+                                    {[
+                                        { value: "Consultation", title: "Consultation", description: "Discuss a health concern", icon: "＋" },
+                                        { value: "Follow-up", title: "Follow-up", description: "Review an earlier visit", icon: "↻" },
+                                        { value: "General Checkup", title: "General checkup", description: "Routine health visit", icon: "♡" }
+                                    ].map(type => (
+                                        <button
+                                            type="button"
+                                            key={type.value}
+                                            className={`appointment-type-card ${formData.appointment_type === type.value ? "selected" : ""}`}
+                                            onClick={() => handleTypeSelect(type.value)}
+                                        >
+                                            <span className="type-icon">{type.icon}</span>
+                                            <strong>{type.title}</strong>
+                                            <small>{type.description}</small>
+                                        </button>
+                                    ))}
+                                </div>
 
+                                <label className="reason-label" htmlFor="appointment-reason">
+                                    Reason for appointment
+                                </label>
                                 <textarea
-                                    name="reason"
+                                    id="appointment-reason"
+                                    className="reason-input"
                                     value={formData.reason}
-                                    onChange={handleChange}
-                                    placeholder="Enter your reason for visiting..."
-                                    rows="4"
+                                    onChange={handleReasonChange}
+                                    placeholder="Briefly describe the reason for your visit..."
+                                    rows={3}
                                     required
                                 />
-                            </div>
-                        </>
-                    )}
-
-                    <div className="appointment-actions">
-
-                        <button
-                            type="submit"
-                            className="appointment-primary-btn"
-                            disabled={
-                                submitting ||
-                                loadingSlots ||
-                                !formData.appointment_time
-                            }
-                        >
-                            {submitting
-                                ? "Please wait..."
-                                : rescheduleId !== null
-                                    ? "Confirm Reschedule"
-                                    : "Book Appointment"}
-                        </button>
-
-                        {rescheduleId !== null && (
-                            <button
-                                type="button"
-                                className="appointment-secondary-btn"
-                                onClick={resetForm}
-                                disabled={submitting}
-                            >
-                                Discard Changes
-                            </button>
+                            </>
                         )}
 
+                        <div className="booking-confirmation">
+                            <div className="confirmation-summary">
+                                <span className="confirmation-icon">✓</span>
+                                <div>
+                                    <strong>
+                                        {formData.appointment_time
+                                            ? `${formatDate(formData.appointment_date)} · ${formatTime(formData.appointment_time)}`
+                                            : "Your appointment summary"}
+                                    </strong>
+                                    <small>
+                                        {selectedDoctor
+                                            ? `${selectedDoctor.full_name} · ${selectedDoctor.specialization || selectedDoctor.department || "Doctor"}`
+                                            : "Select a doctor, date and time"}
+                                    </small>
+                                </div>
+                            </div>
+
+                            <button
+                                type="submit"
+                                className="appointment-primary-btn"
+                                disabled={
+                                    submitting ||
+                                    loadingSlots ||
+                                    !formData.doctor_id ||
+                                    !formData.appointment_date ||
+                                    !formData.appointment_time
+                                }
+                            >
+                                {submitting
+                                    ? "Please wait..."
+                                    : rescheduleId !== null
+                                        ? "Confirm new time"
+                                        : "Confirm appointment"}
+                                <span>→</span>
+                            </button>
+                        </div>
                     </div>
-
                 </form>
-
             </section>
 
-            <section className="appointment-section">
+            <section className="my-appointments-section">
+                <div className="my-appointments-heading">
+                    <div>
+                        <h2>My appointments</h2>
+                        <p>Keep track of your visits and appointment history.</p>
+                    </div>
+                    <span className="appointment-count">
+                        {appointments.length} total
+                    </span>
+                </div>
 
-                <h2>My Appointments</h2>
+                <div className="appointment-tabs">
+                    {[
+                        { key: "upcoming", label: "Upcoming" },
+                        { key: "completed", label: "Completed" },
+                        { key: "cancelled", label: "Cancelled" }
+                    ].map(tab => (
+                        <button
+                            type="button"
+                            key={tab.key}
+                            className={activeTab === tab.key ? "active" : ""}
+                            onClick={() => setActiveTab(tab.key)}
+                        >
+                            {tab.label}
+                            <span>
+                                {appointments.filter(appointment => {
+                                    const date = parseDate(appointment.appointment_date);
+                                    const upcoming = date && dateKey(date) >= today &&
+                                        !["Completed", "Cancelled", "Rejected"].includes(appointment.status);
+                                    if (tab.key === "upcoming") return upcoming;
+                                    if (tab.key === "completed") return appointment.status === "Completed";
+                                    return ["Cancelled", "Rejected"].includes(appointment.status);
+                                }).length}
+                            </span>
+                        </button>
+                    ))}
+                </div>
 
-                {appointments.length === 0 ? (
-                    <p>No appointments booked yet.</p>
+                {filteredAppointments.length === 0 ? (
+                    <div className="appointments-empty">
+                        <span>▦</span>
+                        <h3>No {activeTab} appointments</h3>
+                        <p>
+                            {activeTab === "upcoming"
+                                ? "Your upcoming bookings will appear here."
+                                : "Your appointment history will appear here."}
+                        </p>
+                    </div>
                 ) : (
-                    <div className="appointment-list">
-
-                        {appointments.map(appointment => (
-                            <div
-                                className="appointment-card"
-                                key={appointment.appointment_id}
-                            >
-
-                                <div className="appointment-card-header">
-
-                                    <div>
-                                        <h3>{appointment.doctor_name}</h3>
-                                        <p>{appointment.appointment_type}</p>
-                                    </div>
-
-                                    <span className={
-                                        `appointment-status ${
-                                            appointment.status.toLowerCase()
-                                        }`
-                                    }>
-                                        {appointment.status}
+                    <div className="appointment-history-list">
+                        {filteredAppointments.map(appointment => (
+                            <article className="history-appointment-card" key={appointment.appointment_id}>
+                                <div className="history-date">
+                                    <strong>
+                                        {parseDate(appointment.appointment_date)?.getDate() || "--"}
+                                    </strong>
+                                    <span>
+                                        {parseDate(appointment.appointment_date)?.toLocaleDateString("en-IN", { month: "short" }) || ""}
                                     </span>
-
                                 </div>
 
-                                <div className="appointment-details">
-
-                                    <div>
-                                        <span>Date</span>
-                                        <strong>
-                                            {appointment.appointment_date}
-                                        </strong>
+                                <div className="history-appointment-info">
+                                    <h3>{appointment.doctor_name || "Doctor"}</h3>
+                                    <p>{appointment.department || appointment.specialization || appointment.appointment_type}</p>
+                                    <div className="history-meta">
+                                        <span>◷ {formatTime(appointment.appointment_time)}</span>
+                                        <span>#{appointment.appointment_id}</span>
                                     </div>
-
-                                    <div>
-                                        <span>Time</span>
-                                        <strong>
-                                            {formatTime(
-                                                appointment.appointment_time
-                                            )}
-                                        </strong>
-                                    </div>
-
-                                    <div>
-                                        <span>Appointment ID</span>
-                                        <strong>
-                                            #{appointment.appointment_id}
-                                        </strong>
-                                    </div>
-
+                                    {appointment.reason && (
+                                        <p className="history-reason">{appointment.reason}</p>
+                                    )}
                                 </div>
 
-                                <p className="appointment-reason">
-                                    <strong>Reason: </strong>
-                                    {appointment.reason}
-                                </p>
+                                <div className="history-actions">
+    {canModify(appointment) && (
+        <div className="history-action-buttons">
+            <button
+                type="button"
+                className="history-reschedule"
+                disabled={submitting}
+                onClick={() => handleReschedule(appointment)}
+            >
+                Reschedule
+            </button>
 
-                                {canModify(appointment) && (
-                                    <div className="appointment-actions">
-
-                                        <button
-                                            className="appointment-secondary-btn"
-                                            disabled={submitting}
-                                            onClick={() =>
-                                                handleReschedule(appointment)
-                                            }
-                                        >
-                                            Reschedule
-                                        </button>
-
-                                        <button
-                                            className="appointment-cancel-btn"
-                                            disabled={submitting}
-                                            onClick={() =>
-                                                handleCancel(
-                                                    appointment.appointment_id
-                                                )
-                                            }
-                                        >
-                                            Cancel Appointment
-                                        </button>
-
-                                    </div>
-                                )}
-
-                            </div>
+            <button
+                type="button"
+                className="history-cancel"
+                disabled={submitting}
+                onClick={() => handleCancel(appointment.appointment_id)}
+            >
+                Cancel
+            </button>
+        </div>
+    )}
+</div>
+                            </article>
                         ))}
-
                     </div>
                 )}
-
             </section>
-
         </div>
     );
 }

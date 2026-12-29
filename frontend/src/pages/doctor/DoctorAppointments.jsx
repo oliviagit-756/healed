@@ -1,197 +1,309 @@
-import { useState, useEffect } from "react";
+
+import { useEffect, useMemo, useState } from "react";
+import { useNavigate } from "react-router-dom";
 import api from "../../services/api";
 import "./DoctorAppointments.css";
-function DoctorAppointments() {
 
-    const [appointments, setAppointments] = useState([]);
-    const [loading, setLoading] = useState(true);
-    const [error, setError] = useState("");
-    const [updatingId, setUpdatingId] = useState(null);
+const DoctorAppointments = () => {
+  const navigate = useNavigate();
 
-    // Fetch appointments
-    const fetchAppointments = async () => {
+  const [appointments, setAppointments] = useState([]);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState("");
+  const [search, setSearch] = useState("");
+  const [statusFilter, setStatusFilter] = useState("All");
 
-        try {
+  useEffect(() => {
+    fetchAppointments();
+  }, []);
 
-            const response = await api.get("/appointments");
+  const fetchAppointments = async () => {
+    try {
+      setLoading(true);
+      setError("");
 
-            setAppointments(response.data.appointments);
+      const response = await api.get("/appointments");
 
-        } catch (error) {
+      setAppointments(response.data.appointments || []);
+    } catch (err) {
+      console.error("Error fetching appointments:", err);
 
-            console.error(error);
-            setError("Unable to fetch appointments");
-
-        } finally {
-
-            setLoading(false);
-
-        }
-    };
-
-    useEffect(() => {
-        fetchAppointments();
-    }, []);
-
-    // Accept or Reject appointment
-    const handleStatusUpdate = async (appointmentId, status) => {
-
-        setUpdatingId(appointmentId);
-        setError("");
-
-        try {
-
-            const response = await api.patch(
-                `/appointments/${appointmentId}/status`,
-                {
-                    status: status
-                }
-            );
-
-            alert(response.data.message);
-
-            // Refresh appointment list
-            await fetchAppointments();
-
-        } catch (error) {
-
-            console.error(error);
-
-            setError(
-                error.response?.data?.detail ||
-                "Unable to update appointment status"
-            );
-
-        } finally {
-
-            setUpdatingId(null);
-
-        }
-    };
-
-    if (loading) {
-        return <p className="appointment-loading">Loading appointments...</p>;
+      setError(
+        err.response?.data?.detail ||
+        "Unable to load appointments. Please try again."
+      );
+    } finally {
+      setLoading(false);
     }
+  };
 
-    return (
+  const handlePatientClick = (appointment) => {
+    navigate(
+      `/doctor/consultation/${appointment.appointment_id}`,
+      {
+        state: {
+          appointment: {
+            ...appointment,
+            patient_id: appointment.patient_id,
+            appointment_id: appointment.appointment_id,
+          },
+        },
+      }
+    );
+  };
 
-        <div className="doctor-appointments">
+  const filteredAppointments = useMemo(() => {
+    return appointments.filter((appointment) => {
+      const searchValue = search.toLowerCase().trim();
 
-            <h1>Doctor Appointments</h1>
+      const matchesSearch =
+        !searchValue ||
+        String(appointment.appointment_id).includes(searchValue) ||
+        (appointment.patient_name || "")
+          .toLowerCase()
+          .includes(searchValue) ||
+        (appointment.doctor_name || "")
+          .toLowerCase()
+          .includes(searchValue);
 
-            <div className="appointment-count">Total Appointments: {appointments.length}</div>
+      const matchesStatus =
+        statusFilter === "All" ||
+        (appointment.status || "").toLowerCase() ===
+          statusFilter.toLowerCase();
 
-            {error && <p className="appointment-error">{error}</p>}
+      return matchesSearch && matchesStatus;
+    });
+  }, [appointments, search, statusFilter]);
 
-            {appointments.length === 0 ? (
+  const formatDate = (date) => {
+    if (!date) return "—";
 
-                <p className="appointment-empty">No appointments found.</p>
+    return new Date(date).toLocaleDateString("en-IN", {
+      day: "2-digit",
+      month: "short",
+      year: "numeric",
+    });
+  };
 
-            ) : (
+  const formatTime = (time) => {
+    if (!time) return "—";
 
-                <div className="appointment-table-container">
-                <table className="appointment-table">
+    const [hours, minutes] = String(time).split(":");
+    const date = new Date();
 
-                    <thead>
+    date.setHours(Number(hours), Number(minutes), 0);
 
-                        <tr>
-                            <th>Appointment ID</th>
-                            <th>Patient Name</th>
-                            <th>Doctor Name</th>
-                            <th>Date</th>
-                            <th>Time</th>
-                            <th>Type</th>
-                            <th>Reason</th>
-                            <th>Status</th>
-                            <th>Actions</th>
-                        </tr>
+    return date.toLocaleTimeString("en-IN", {
+      hour: "2-digit",
+      minute: "2-digit",
+      hour12: true,
+    });
+  };
 
-                    </thead>
+  return (
+    <div className="doctor-appointments">
 
-                    <tbody>
-
-                        {appointments.map((appointment) => (
-
-                            <tr key={appointment.appointment_id}>
-
-                                <td>{appointment.appointment_id}</td>
-
-                                <td>{appointment.patient_name}</td>
-
-                                <td>{appointment.doctor_name}</td>
-
-                                <td>{appointment.appointment_date}</td>
-
-                                <td>{appointment.appointment_time}</td>
-
-                                <td>{appointment.appointment_type}</td>
-
-                                <td>{appointment.reason}</td>
-
-                                <td>
-                                    <span className={`appointment-status ${appointment.status.toLowerCase()}`}>
-                                        {appointment.status}
-                                    </span>
-                                </td>
-
-                                <td>
-
-                                    {appointment.status === "Pending" ? (
-
-                                        <div className="appointment-actions">
-                                            <button
-                                                className="appointment-accept"
-                                                disabled={updatingId !== null}
-                                                onClick={() =>
-                                                    handleStatusUpdate(
-                                                        appointment.appointment_id,
-                                                        "Accepted"
-                                                    )
-                                                }
-                                            >
-                                                {updatingId === appointment.appointment_id
-                                                    ? "Updating..."
-                                                    : "Accept"}
-                                            </button>
-
-                                            <button
-                                                className="appointment-reject"
-                                                disabled={updatingId !== null}
-                                                onClick={() =>
-                                                    handleStatusUpdate(
-                                                        appointment.appointment_id,
-                                                        "Rejected"
-                                                    )
-                                                }
-                                            >
-                                                {updatingId === appointment.appointment_id
-                                                    ? "Updating..."
-                                                    : "Reject"}
-                                            </button>
-                                        </div>
-
-                                    ) : (
-
-                                        <span>No Actions</span>
-
-                                    )}
-
-                                </td>
-
-                            </tr>
-
-                        ))}
-
-                    </tbody>
-
-                </table>
-                </div>
-
-            )}
-
+      {/* Header */}
+      <div className="appointments-header">
+        <div>
+          <h1>Appointments</h1>
         </div>
 
-    );
-}
+        <button
+          className="appointments-refresh"
+          onClick={fetchAppointments}
+          disabled={loading}
+        >
+          Refresh
+        </button>
+      </div>
+
+      {/* Summary Cards */}
+      <div className="appointments-summary">
+
+        <div className="appointment-summary-card">
+          <span>Total Appointments</span>
+          <strong>{appointments.length}</strong>
+        </div>
+
+        <div className="appointment-summary-card">
+          <span>Confirmed</span>
+          <strong>
+            {
+              appointments.filter(
+                (item) =>
+                  (item.status || "").toLowerCase() === "confirmed"
+              ).length
+            }
+          </strong>
+        </div>
+
+        <div className="appointment-summary-card">
+          <span>Completed</span>
+          <strong>
+            {
+              appointments.filter(
+                (item) =>
+                  (item.status || "").toLowerCase() === "completed"
+              ).length
+            }
+          </strong>
+        </div>
+
+      </div>
+
+      {/* Search and Status Filter */}
+      <div className="appointments-toolbar">
+
+        <input
+          type="text"
+          placeholder="Search by patient name or appointment ID..."
+          value={search}
+          onChange={(e) => setSearch(e.target.value)}
+        />
+
+        <select
+          value={statusFilter}
+          onChange={(e) => setStatusFilter(e.target.value)}
+        >
+          <option value="All">All Statuses</option>
+          <option value="Confirmed">Confirmed</option>
+          <option value="In Progress">In Progress</option>
+          <option value="Completed">Completed</option>
+          <option value="Cancelled">Cancelled</option>
+        </select>
+
+      </div>
+
+      {/* Appointments Table */}
+      {loading ? (
+        <div className="appointments-message">
+          Loading appointments...
+        </div>
+      ) : error ? (
+        <div className="appointments-error">
+          {error}
+
+          <button onClick={fetchAppointments}>
+            Try Again
+          </button>
+        </div>
+      ) : filteredAppointments.length === 0 ? (
+        <div className="appointments-empty">
+          <h3>No appointments found</h3>
+
+          <p>
+            {search || statusFilter !== "All"
+              ? "Try changing your search or filter."
+              : "Your appointments will appear here."}
+          </p>
+        </div>
+      ) : (
+        <div className="appointment-table-container">
+
+          <table className="appointment-table">
+
+            <thead>
+              <tr>
+                <th>Appointment</th>
+                <th>Patient</th>
+                <th>Date & Time</th>
+                <th>Type</th>
+                <th>Reason</th>
+                <th>Action</th>
+              </tr>
+            </thead>
+
+            <tbody>
+              {filteredAppointments.map((appointment) => {
+                const status = (
+                  appointment.status || ""
+                ).toLowerCase();
+
+                const canStartConsultation = [
+                  "confirmed",
+                  "accepted",
+                  "in progress",
+                ].includes(status);
+
+                return (
+                  <tr key={appointment.appointment_id}>
+
+                    <td>
+                      <span className="appointment-id">
+                        #{appointment.appointment_id}
+                      </span>
+                    </td>
+
+                    <td>
+                      <button
+                        className="appointment-patient-link"
+                        onClick={() =>
+                          handlePatientClick(appointment)
+                        }
+                        title="Open patient consultation"
+                      >
+                        {appointment.patient_name || "Unknown Patient"}
+                      </button>
+                    </td>
+
+                    <td>
+                      <div className="appointment-datetime">
+                        <strong>
+                          {formatDate(appointment.appointment_date)}
+                        </strong>
+
+                        <span>
+                          {formatTime(appointment.appointment_time)}
+                        </span>
+                      </div>
+                    </td>
+
+                    <td>
+                      {appointment.appointment_type || "—"}
+                    </td>
+
+                    <td className="appointment-reason">
+                      {appointment.reason || "—"}
+                    </td>
+
+                    <td>
+                      {canStartConsultation ? (
+                        <button
+                          className="appointment-consult-button"
+                          onClick={() =>
+                            handlePatientClick(appointment)
+                          }
+                        >
+                          {status === "in progress"
+                            ? "Continue"
+                            : "Consult"}
+                        </button>
+                      ) : (
+                        <span className="appointment-no-action">
+                          —
+                        </span>
+                      )}
+                    </td>
+
+                  </tr>
+                );
+              })}
+            </tbody>
+
+          </table>
+
+        </div>
+      )}
+
+      {/* Footer */}
+      <div className="appointments-footer">
+        Showing {filteredAppointments.length} of{" "}
+        {appointments.length} appointments
+      </div>
+
+    </div>
+  );
+};
 
 export default DoctorAppointments;

@@ -29,7 +29,7 @@ import DoctorPatients from "./pages/doctor/DoctorPatients";
 import DoctorAppointments from "./pages/doctor/DoctorAppointments";
 import DoctorNotification from "./pages/doctor/DoctorNotification";
 import DoctorSchedule from "./pages/doctor/DoctorSchedule";
-
+import DoctorConsultation from "./pages/doctor/DoctorConsultation";
 // Admin Pages
 import AdminDashboard from "./pages/admin/AdminDashboard";
 import AdminSchedules from "./pages/admin/AdminSchedule";
@@ -203,6 +203,10 @@ function AppRoutes() {
                     path="schedule"
                     element={<DoctorSchedule />}
                 />
+                <Route
+  path="/doctor/consultation/:appointmentId"
+  element={<DoctorConsultation />}
+/>
             </Route>
 
             {/* Admin Routes */}
