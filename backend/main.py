@@ -3,14 +3,14 @@
 # =====================================================
 
 import logging
-
+from consultation_routes import router as consultation_router
 from fastapi import FastAPI, Depends, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
 from sqlalchemy.orm import Session
 from sqlalchemy import text
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, ConfigDict
 from datetime import datetime, timedelta
-
+from typing import Optional
 from auth_routes import router as auth_router
 from database import engine, get_db
 from auth import get_current_user, require_roles
@@ -42,6 +42,7 @@ app.add_middleware(
 
 app.include_router(auth_router)
 app.include_router(voice_router)
+app.include_router(consultation_router)
 
 
 # =====================================================
@@ -1113,43 +1114,97 @@ def create_schedule(
 # =====================================================
 # DOCTOR DASHBOARD
 # =====================================================
+
 @app.get("/doctor/dashboard")
 def doctor_dashboard(
     db: Session = Depends(get_db),
     current_user: dict = Depends(require_roles("doctor"))
 ):
+
+    from consultation_routes import now_ist
+
     doctor_id = current_user["doctor_id"]
 
+    params = {
+        "doctor_id": doctor_id,
+        "today": now_ist().date().isoformat()
+    }
+
     doctor = db.execute(text("""
-        SELECT doctor_id, full_name
+        SELECT doctor_id, full_name, specialization, department
         FROM doctors
         WHERE doctor_id = :doctor_id
-    """), {"doctor_id": doctor_id}).mappings().first()
+    """), params).mappings().first()
 
     if not doctor:
-        raise HTTPException(
-            status_code=404,
-            detail="Doctor not found"
+        raise HTTPException(404, "Doctor not found.")
+
+    today_appointments = fetch_rows(db, """
+        SELECT
+            a.appointment_id,
+            a.patient_id,
+            p.full_name AS patient_name,
+            a.appointment_date,
+            a.appointment_time,
+            a.appointment_type,
+            a.department,
+            a.status
+        FROM appointments a
+        JOIN patients p ON a.patient_id = p.patient_id
+        WHERE a.doctor_id = :doctor_id
+        AND a.appointment_date = :today
+        AND a.status IN (
+            'Pending', 'Accepted', 'Confirmed', 'In Progress'
         )
+        ORDER BY a.appointment_time
+    """, params)
 
-    total_patients = db.execute(text("""
+    completed = db.execute(text("""
         SELECT COUNT(*)
-        FROM patients
+        FROM consultations
         WHERE doctor_id = :doctor_id
-    """), {"doctor_id": doctor_id}).scalar()
+        AND status = 'Completed'
+    """), params).scalar()
 
-    today_appointments = db.execute(text("""
+    total_consulted_patients = db.execute(text("""
+        SELECT COUNT(DISTINCT patient_id)
+        FROM consultations
+        WHERE doctor_id = :doctor_id
+        AND status = 'Completed'
+    """), params).scalar()
+
+    upcoming = db.execute(text("""
         SELECT COUNT(*)
         FROM appointments
         WHERE doctor_id = :doctor_id
-        AND appointment_date = CURDATE()
+        AND appointment_date > :today
         AND status IN ('Pending', 'Accepted', 'Confirmed')
-    """), {"doctor_id": doctor_id}).scalar()
+    """), params).scalar()
+
+    recent_consultations = fetch_rows(db, """
+        SELECT
+            c.consultation_id,
+            c.patient_id,
+            p.full_name AS patient_name,
+            c.department,
+            c.consultation_type,
+            c.consultation_date,
+            c.status
+        FROM consultations c
+        JOIN patients p ON c.patient_id = p.patient_id
+        WHERE c.doctor_id = :doctor_id
+        ORDER BY c.consultation_date DESC
+        LIMIT 10
+    """, params)
 
     return {
         "doctor": dict(doctor),
-        "total_patients": total_patients,
-        "today_appointments": today_appointments
+        "today_appointments": len(today_appointments),
+        "today_appointment_list": today_appointments,
+        "upcoming_appointments": upcoming,
+        "completed_consultations": completed,
+        "total_consulted_patients": total_consulted_patients,
+        "recent_consultations": recent_consultations
     }
 
 @app.post("/schedules/bulk")
@@ -1715,6 +1770,158 @@ def search_patients(
         "patients": patients
     }
 
+# =====================================================
+# PATIENT PROFILE APIs
+# =====================================================
+
+class PatientProfileUpdate(BaseModel):
+
+    model_config = ConfigDict(
+        extra="forbid",
+        str_strip_whitespace=True
+    )
+
+    full_name: str = Field(min_length=2, max_length=100)
+    age: Optional[int] = Field(default=None, ge=0, le=120)
+    gender: Optional[str] = Field(default=None, max_length=50)
+    phone_number: Optional[str] = Field(default=None, max_length=20)
+    address: Optional[str] = Field(default=None, max_length=500)
+    blood_group: Optional[str] = None
+
+
+def fetch_patient_profile(db, patient_id):
+
+    patient = db.execute(
+        text("""
+            SELECT
+                p.patient_id,
+                p.full_name,
+                p.age,
+                p.gender,
+                p.phone_number,
+                p.email,
+                p.address,
+                p.blood_group,
+                p.doctor_id,
+                p.registration_date,
+                p.account_status,
+                d.full_name AS doctor_name,
+                d.specialization AS doctor_specialization
+            FROM patients p
+            LEFT JOIN doctors d
+                ON p.doctor_id = d.doctor_id
+            WHERE p.patient_id = :patient_id
+        """),
+        {"patient_id": patient_id}
+    ).mappings().first()
+
+    if not patient:
+        raise HTTPException(
+            status_code=404,
+            detail="Patient profile not found."
+        )
+
+    return dict(patient)
+
+
+@app.get("/patient/profile")
+def get_patient_profile(
+    current_user: dict = Depends(require_roles("patient")),
+    db: Session = Depends(get_db)
+):
+
+    patient_id = get_patient_id(current_user)
+
+    return {
+        "patient": fetch_patient_profile(db, patient_id)
+    }
+
+
+@app.patch("/patient/profile")
+def update_patient_profile(
+    profile: PatientProfileUpdate,
+    current_user: dict = Depends(require_roles("patient")),
+    db: Session = Depends(get_db)
+):
+
+    patient_id = get_patient_id(current_user)
+
+    valid_blood_groups = {
+        "A+", "A-", "B+", "B-",
+        "AB+", "AB-", "O+", "O-"
+    }
+
+    if (
+        profile.blood_group
+        and profile.blood_group not in valid_blood_groups
+    ):
+        raise HTTPException(
+            status_code=400,
+            detail="Invalid blood group."
+        )
+
+    try:
+
+        fetch_patient_profile(db, patient_id)
+
+        db.execute(
+            text("""
+                UPDATE patients
+                SET
+                    full_name = :full_name,
+                    age = :age,
+                    gender = :gender,
+                    phone_number = :phone_number,
+                    address = :address,
+                    blood_group = :blood_group
+                WHERE patient_id = :patient_id
+            """),
+            {
+                "full_name": profile.full_name,
+                "age": profile.age,
+                "gender": profile.gender or None,
+                "phone_number": profile.phone_number or None,
+                "address": profile.address or None,
+                "blood_group": profile.blood_group or None,
+                "patient_id": patient_id
+            }
+        )
+
+        # Keep the login account name synchronized
+        db.execute(
+            text("""
+                UPDATE users
+                SET username = :username
+                WHERE user_id = :user_id
+                AND patient_id = :patient_id
+                AND role = 'patient'
+            """),
+            {
+                "username": profile.full_name,
+                "user_id": current_user["user_id"],
+                "patient_id": patient_id
+            }
+        )
+
+        updated_patient = fetch_patient_profile(
+            db, patient_id
+        )
+
+        db.commit()
+
+        return {
+            "message": "Profile updated successfully.",
+            "patient": updated_patient
+        }
+
+    except Exception as e:
+
+        handle_db_error(
+            db,
+            e,
+            "Unable to update patient profile."
+        )
+        
 # =====================================================
 # PATIENT DASHBOARD API
 # =====================================================
