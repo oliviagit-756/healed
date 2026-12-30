@@ -1,178 +1,67 @@
+@import url("https://fonts.googleapis.com/css2?family=League+Spartan:wght@600;700;800&family=Montserrat:wght@400;500;700&display=swap");
 
-* {
-    box-sizing: border-box;
-}
+* { box-sizing: border-box; }
 
 .patient-sidebar {
-    width: 190px;
-    min-width: 190px;
-    height: 100vh;
     position: fixed;
     top: 0;
     left: 0;
-    background: #eaf8e7;
-    border: none;
-    box-shadow: none;
+    width: 190px;
+    min-width: 190px;
+    height: 100vh;
     display: flex;
     flex-direction: column;
-    padding: 25px 7px;
+    padding: 25vh 0 12vh;
+    background: #000;
+    font-family: "Montserrat", Arial, sans-serif;
     z-index: 100;
 }
 
-.patient-sidebar-brand {
-    display: flex;
-    align-items: center;
-    gap: 10px;
-    padding: 5px 12px 35px;
-    font-size: 22px;
-    font-weight: 700;
-    color: #222;
-}
-
-.patient-brand-logo {
-    width: 38px;
-    height: 38px;
-    border-radius: 10px;
-    background: #7bd653;
-    color: white;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    font-size: 22px;
-}
-
-.patient-sidebar-heading {
-    display: none;
-}
-
-.patient-sidebar-nav {
-    display: flex;
-    flex-direction: column;
-    gap: 12px;
-}
+.patient-sidebar-nav,
+.patient-sidebar-bottom { display: flex; flex-direction: column; gap: 10px; }
+.patient-sidebar-bottom { margin-top: auto; }
 
 .patient-nav-link {
-    display: flex;
-    align-items: center;
-    gap: 12px;
-    padding: 13px 18px;
-    border-radius: 0 10px 10px 0;
-    color: #222;
-    text-decoration: none;
-    font-size: 16px;
-    font-weight: 400;
-    transition: 0.2s ease;
+    display: block;
     width: 100%;
-}
-
-.patient-nav-link:hover {
-    background: #d8f5d0;
-}
-
-.patient-nav-link.active {
-    background: #a8f28e;
-    color: #111;
-    font-weight: 700;
-}
-
-.patient-nav-icon {
-    width: 20px;
-    text-align: center;
-    font-size: 18px;
-}
-
-.patient-sidebar-bottom {
-    margin-top: auto;
-    display: flex;
-    flex-direction: column;
-    gap: 7px;
-}
-
-.patient-nav-disabled {
-    opacity: 1;
-    cursor: default;
-}
-
-.patient-logout-button {
+    padding: 20px 24px;
     border: none;
     background: transparent;
-    cursor: pointer;
+    color: #fff;
+    font: 400 15px "Montserrat", Arial, sans-serif;
     text-align: left;
-    font-family: inherit;
-    color: #e66b6b;
+    text-decoration: none;
+    cursor: pointer;
 }
 
-.patient-logout-button:hover {
-    background: #ffe5e5;
-    color: #d64545;
+.patient-nav-link:hover { color: #7ed957; }
+.patient-nav-link:focus-visible { outline: 2px solid #7ed957; outline-offset: -4px; }
+
+.patient-nav-link.active {
+    width: calc(100% + 22px);
+    background: #7ed957;
+    color: #fff;
+    font-weight: 700;
+    border-radius: 0 9px 9px 0;
+    box-shadow: 6px 6px 18px rgba(0, 0, 0, 0.14);
 }
 
-/* Tablet and mobile */
+.patient-sidebar-bottom .patient-nav-link { font-size: 19px; padding-block: 14px; }
+.patient-sidebar-bottom .patient-logout-button { color: #ff5757; }
+
 @media (max-width: 768px) {
     .patient-sidebar {
         position: relative;
         width: 100%;
-        min-width: 0;
         height: auto;
-        padding: 12px 15px;
-        flex-direction: row;
-        align-items: center;
-        flex-wrap: wrap;
-        gap: 12px;
-    }
-
-    .patient-sidebar-brand {
-        padding: 0;
-        font-size: 19px;
-    }
-
-    .patient-brand-logo {
-        width: 32px;
-        height: 32px;
-    }
-
-    .patient-sidebar-nav {
         flex-direction: row;
         flex-wrap: wrap;
-        gap: 5px;
-    }
-
-    .patient-nav-link {
-        width: auto;
         padding: 10px;
-        font-size: 13px;
-        border-radius: 8px;
     }
-
-    .patient-sidebar-bottom {
-        margin: 0 0 0 auto;
-        flex-direction: row;
-        align-items: center;
-    }
-}
-
-@media (max-width: 480px) {
-    .patient-sidebar {
-        flex-direction: column;
-        align-items: stretch;
-    }
-
-    .patient-sidebar-nav {
-        display: grid;
-        grid-template-columns: repeat(3, 1fr);
-    }
-
-    .patient-nav-link {
-        justify-content: center;
-        flex-direction: column;
-        text-align: center;
-        gap: 5px;
-        font-size: 12px;
-        padding: 10px 4px;
-    }
-
-    .patient-sidebar-bottom {
-        margin: 0;
-        justify-content: space-between;
-    }
+    .patient-sidebar-nav,
+    .patient-sidebar-bottom { flex-direction: row; flex-wrap: wrap; gap: 4px; }
+    .patient-sidebar-bottom { margin: 0 0 0 auto; }
+    .patient-nav-link,
+    .patient-sidebar-bottom .patient-nav-link { width: auto; padding: 10px; font-size: 13px; }
+    .patient-nav-link.active { width: auto; border-radius: 8px; }
 }
