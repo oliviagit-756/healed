@@ -1,50 +1,19 @@
+@import url("https://fonts.googleapis.com/css2?family=Montserrat:wght@400;500;600;700;800&display=swap");
+
 .admin-sidebar {
-    width: 250px;
-    flex-shrink: 0;
-    height: 100vh;
     position: sticky;
     top: 0;
-    background: #eaf9e7;
-    padding: 30px 8px;
+    z-index: 5;
+    width: 220px;
+    flex-shrink: 0;
+    height: 100vh;
     box-sizing: border-box;
     display: flex;
     flex-direction: column;
-    overflow-y: auto;
+    padding: clamp(40px, 20vh, 150px) 0 70px;
+    background: #000;
+    font-family: "Montserrat", sans-serif;
     text-align: left;
-}
-
-.admin-sidebar-brand {
-    display: flex;
-    align-items: center;
-    gap: 13px;
-    padding: 10px 16px;
-    margin-bottom: 35px;
-}
-
-.admin-sidebar-logo {
-    width: 47px;
-    height: 47px;
-    flex-shrink: 0;
-    border-radius: 12px;
-    background: #7bd653;
-    color: #ffffff;
-    display: grid;
-    place-items: center;
-    font-size: 27px;
-    font-weight: 700;
-}
-
-.admin-sidebar-brand h2 {
-    color: #1f1f1f;
-    font-size: 27px;
-    margin: 0;
-    font-weight: 700;
-}
-
-.admin-sidebar-brand p {
-    color: #666666;
-    font-size: 13px;
-    margin: 0;
 }
 
 .admin-sidebar-menu {
@@ -57,54 +26,58 @@
 .admin-sidebar-logout {
     display: flex;
     align-items: center;
-    gap: 14px;
-    padding: 18px 20px;
-    border-radius: 12px;
-    font-size: 16px;
-    text-align: left;
-}
-
-.admin-sidebar-menu a {
+    min-height: 48px;
+    padding: 0 20px;
+    font: 400 15px "Montserrat", sans-serif;
+    color: #fff;
     text-decoration: none;
-    color: #1f1f1f;
+    transition: background-color 0.3s ease, color 0.3s ease, padding 0.3s ease,
+        margin 0.3s ease, border-radius 0.3s ease, box-shadow 0.3s ease, transform 0.15s ease;
 }
 
 .admin-sidebar-menu a:hover {
-    background: #d5f7c8;
+    padding-left: 28px;
+    color: #7ed957;
 }
 
+/* Active tab slides out past the sidebar edge */
 .admin-sidebar-menu a.active {
-    background: #a6f28f;
-    color: #111111;
+    margin-right: -22px;
+    padding-left: 24px;
+    border-radius: 0 10px 10px 0;
+    background: #7ed957;
+    color: #fff;
     font-weight: 700;
+    box-shadow: 0 0 34px rgba(0, 0, 0, 0.16);
 }
 
 .admin-sidebar-logout {
     margin-top: auto;
-    background: transparent;
-    color: #e56b6f;
-    border: none;
+    border: 0;
+    background: none;
+    color: #ff5757;
     cursor: pointer;
 }
 
-.admin-sidebar-logout:hover {
-    background: #ffeded;
-}
+.admin-sidebar-logout:hover { padding-left: 28px; background: rgba(255, 87, 87, 0.12); }
 
-.admin-sidebar-icon {
-    width: 20px;
-    flex-shrink: 0;
-    text-align: center;
-}
+.admin-sidebar-menu a:active,
+.admin-sidebar-logout:active { transform: scale(0.96); }
+
+.admin-sidebar :focus-visible { outline: 3px solid #7ed957; outline-offset: -3px; }
 
 @media (max-width: 768px) {
     .admin-sidebar {
+        position: static;
         width: 100%;
         height: auto;
-        position: static;
+        padding: 10px;
     }
+    .admin-sidebar-menu { flex-direction: row; flex-wrap: wrap; gap: 4px; }
+    .admin-sidebar-menu a.active { margin-right: 0; border-radius: 8px; }
+    .admin-sidebar-logout { margin-top: 8px; }
+}
 
-    .admin-sidebar-logout {
-        margin-top: 20px;
-    }
+@media (prefers-reduced-motion: reduce) {
+    .admin-sidebar * { transition: none !important; }
 }

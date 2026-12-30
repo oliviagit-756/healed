@@ -201,3 +201,23 @@
   margin: 0;
   border-radius: 0;
 }
+
+/* ===== Smooth animations ===== */
+.doctor-dashboard button {
+  transition: background-color 0.25s ease, color 0.25s ease, box-shadow 0.25s ease,
+    filter 0.25s ease, translate 0.25s ease, scale 0.15s ease;
+}
+.doctor-dashboard button:hover { translate: 0 -3px; }
+.doctor-dashboard button:active { translate: 0 0; scale: 0.96; }
+
+.doctor-overview-card { transition: translate 0.25s ease, box-shadow 0.25s ease; }
+.doctor-overview-card:hover { translate: 0 -4px; box-shadow: 0 10px 22px rgba(11, 51, 34, 0.28); }
+
+.doctor-dashboard-table tbody tr,
+.doctor-recent-item { transition: background-color 0.25s ease; }
+.doctor-dashboard-table tbody tr:hover,
+.doctor-recent-item:hover { background: #f2fbee; }
+
+@media (prefers-reduced-motion: reduce) {
+  .doctor-dashboard * { transition: none !important; }
+}

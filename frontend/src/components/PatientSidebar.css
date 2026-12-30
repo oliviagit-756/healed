@@ -1,58 +1,110 @@
-@import url("https://fonts.googleapis.com/css2?family=League+Spartan:wght@600;700;800&family=Montserrat:wght@400;500;700&display=swap");
+@import url("https://fonts.googleapis.com/css2?family=League+Spartan:wght@600;700;800&family=Montserrat:wght@400;500;600;700&display=swap");
 
 * { box-sizing: border-box; }
 
+/* ===== SIDEBAR (same as admin) ===== */
 .patient-sidebar {
     position: fixed;
     top: 0;
     left: 0;
-    width: 190px;
-    min-width: 190px;
+    z-index: 100;
+    width: 220px;
+    min-width: 220px;
     height: 100vh;
     display: flex;
     flex-direction: column;
-    padding: 25vh 0 12vh;
+    padding: clamp(40px, 20vh, 150px) 0 70px;
     background: #000;
     font-family: "Montserrat", Arial, sans-serif;
-    z-index: 100;
 }
 
 .patient-sidebar-nav,
-.patient-sidebar-bottom { display: flex; flex-direction: column; gap: 10px; }
+.patient-sidebar-bottom { display: flex; flex-direction: column; gap: 12px; }
 .patient-sidebar-bottom { margin-top: auto; }
 
 .patient-nav-link {
-    display: block;
+    display: flex;
+    align-items: center;
     width: 100%;
-    padding: 20px 24px;
-    border: none;
+    min-height: 48px;
+    padding: 0 20px;
+    border: 0;
     background: transparent;
     color: #fff;
     font: 400 15px "Montserrat", Arial, sans-serif;
     text-align: left;
     text-decoration: none;
     cursor: pointer;
+    transition: background-color 0.3s ease, color 0.3s ease, padding 0.3s ease,
+        width 0.3s ease, border-radius 0.3s ease, box-shadow 0.3s ease, scale 0.15s ease;
 }
 
-.patient-nav-link:hover { color: #7ed957; }
-.patient-nav-link:focus-visible { outline: 2px solid #7ed957; outline-offset: -4px; }
+.patient-nav-link:hover { padding-left: 28px; color: #7ed957; }
+.patient-nav-link:active { scale: 0.96; }
+.patient-nav-link:focus-visible { outline: 3px solid #7ed957; outline-offset: -3px; }
 
 .patient-nav-link.active {
     width: calc(100% + 22px);
+    padding-left: 24px;
+    border-radius: 0 10px 10px 0;
     background: #7ed957;
     color: #fff;
     font-weight: 700;
-    border-radius: 0 9px 9px 0;
-    box-shadow: 6px 6px 18px rgba(0, 0, 0, 0.14);
+    box-shadow: 0 0 34px rgba(0, 0, 0, 0.16);
 }
 
-.patient-sidebar-bottom .patient-nav-link { font-size: 19px; padding-block: 14px; }
 .patient-sidebar-bottom .patient-logout-button { color: #ff5757; }
+.patient-sidebar-bottom .patient-logout-button:hover { background: rgba(255, 87, 87, 0.12); }
+
+/* ===== Make room for the wider sidebar on each page ===== */
+@media (min-width: 769px) {
+    html body *:has(> .pd-dashboard),
+    html body *:has(> .medical-records-page),
+    html body *:has(> .appointment-page) { margin-left: 220px !important; }
+    html body .appointment-loading { margin-left: 220px; }
+}
+
+/* ===== PAGE ANIMATIONS ===== */
+:is(.pd-dashboard, .medical-records-page, .appointment-page) :is(button, input, select, textarea) {
+    transition: background-color 0.25s ease, color 0.25s ease, border-color 0.25s ease,
+        box-shadow 0.25s ease, filter 0.25s ease, translate 0.25s ease, scale 0.15s ease;
+}
+
+:is(.pd-dashboard, .medical-records-page, .appointment-page) button:not(:disabled):hover {
+    translate: 0 -3px;
+    filter: brightness(0.96);
+}
+
+:is(.pd-dashboard, .medical-records-page, .appointment-page) button:not(:disabled):active {
+    translate: 0 0;
+    scale: 0.96;
+}
+
+.pd-department-card:hover { box-shadow: 6px 12px 24px rgba(0, 0, 0, 0.22); }
+.pd-department-card img { transition: scale 0.35s ease; }
+.pd-department-card:hover img { scale: 1.06; }
+
+.pd-overview-card,
+.history-appointment-card { transition: translate 0.25s ease, box-shadow 0.25s ease; }
+.pd-overview-card:hover,
+.history-appointment-card:hover { translate: 0 -3px; box-shadow: 0 8px 20px rgba(0, 0, 0, 0.14); }
+
+.pd-table tbody tr,
+.mr-record { transition: background-color 0.25s ease; }
+.pd-table tbody tr:hover,
+.mr-record:hover { background: #f2fbee; }
+
+/* Popups ease in when opened */
+:is(.pd-modal-overlay, .mr-modal-overlay) { animation: patient-fade 0.25s ease; }
+:is(.pd-modal, .mr-modal) { animation: patient-rise 0.3s ease; }
+@keyframes patient-fade { from { opacity: 0; } }
+@keyframes patient-rise { from { opacity: 0; translate: 0 16px; } }
 
 @media (max-width: 768px) {
     .patient-sidebar {
         position: relative;
         width: 100%;
+        min-width: 0;
         height: auto;
         flex-direction: row;
         flex-wrap: wrap;
@@ -61,7 +113,12 @@
     .patient-sidebar-nav,
     .patient-sidebar-bottom { flex-direction: row; flex-wrap: wrap; gap: 4px; }
     .patient-sidebar-bottom { margin: 0 0 0 auto; }
-    .patient-nav-link,
-    .patient-sidebar-bottom .patient-nav-link { width: auto; padding: 10px; font-size: 13px; }
+    .patient-nav-link { width: auto; min-height: 40px; padding: 0 10px; font-size: 13px; }
     .patient-nav-link.active { width: auto; border-radius: 8px; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .patient-sidebar *,
+    :is(.pd-dashboard, .medical-records-page, .appointment-page) * { transition: none !important; }
+    :is(.pd-modal-overlay, .mr-modal-overlay, .pd-modal, .mr-modal) { animation: none; }
 }

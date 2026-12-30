@@ -1,82 +1,83 @@
 @import url("https://fonts.googleapis.com/css2?family=Montserrat:wght@400;500;600;700;800&display=swap");
 
 .doctor-sidebar {
-  position: sticky;
-  top: 0;
-  z-index: 5;
-  width: 240px;
-  min-width: 240px;
-  height: 100vh;
-  display: flex;
-  flex-direction: column;
-  box-sizing: border-box;
-  padding: clamp(40px, 25vh, 204px) 0 90px;
-  background: #000;
-  font-family: "Montserrat", sans-serif;
+    position: sticky;
+    top: 0;
+    z-index: 5;
+    width: 220px;
+    flex-shrink: 0;
+    height: 100vh;
+    box-sizing: border-box;
+    display: flex;
+    flex-direction: column;
+    padding: clamp(40px, 20vh, 150px) 0 70px;
+    background: #000;
+    font-family: "Montserrat", sans-serif;
+    text-align: left;
 }
 
 .doctor-sidebar nav {
-  display: flex;
-  flex-direction: column;
-  gap: 12px;
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
 }
 
-.doctor-sidebar a,
+.doctor-sidebar nav a,
 .doctor-sidebar button {
-  padding: 0 28px;
-  min-height: 44px;
-  display: flex;
-  align-items: center;
-  font: 400 15px "Montserrat", sans-serif;
-  color: #fff;
-  text-decoration: none;
+    display: flex;
+    align-items: center;
+    min-height: 48px;
+    padding: 0 20px;
+    font: 400 15px "Montserrat", sans-serif;
+    color: #fff;
+    text-decoration: none;
+    transition: background-color 0.3s ease, color 0.3s ease, padding 0.3s ease,
+        margin 0.3s ease, border-radius 0.3s ease, box-shadow 0.3s ease, transform 0.15s ease;
 }
 
-.doctor-sidebar a:hover { color: #7ed957; }
+.doctor-sidebar nav a:hover {
+    padding-left: 28px;
+    color: #7ed957;
+}
 
-/* Active tab sticks out past the sidebar edge */
-.doctor-sidebar a.active {
-  min-height: 48px;
-  margin-right: -36px;
-  padding-left: 38px;
-  border-radius: 0 12px 12px 0;
-  background: #7ed957;
-  color: #fff;
-  font-weight: 700;
-  box-shadow: 0 0 44px rgba(0, 0, 0, 0.16);
+/* Active tab slides out past the sidebar edge */
+.doctor-sidebar nav a.active {
+    margin-right: -22px;
+    padding-left: 24px;
+    border-radius: 0 10px 10px 0;
+    background: #7ed957;
+    color: #fff;
+    font-weight: 700;
+    box-shadow: 0 0 34px rgba(0, 0, 0, 0.16);
 }
 
 .doctor-sidebar button {
-  margin-top: auto;
-  padding-left: 38px;
-  border: 0;
-  background: none;
-  color: #ff5757;
-  font-size: 15px;
-  cursor: pointer;
+    margin-top: auto;
+    border: 0;
+    background: none;
+    color: #ff5757;
+    cursor: pointer;
 }
 
-.doctor-sidebar button:hover { text-decoration: underline; }
+.doctor-sidebar button:hover { padding-left: 28px; background: rgba(255, 87, 87, 0.12); }
+
+.doctor-sidebar nav a:active,
+.doctor-sidebar button:active { transform: scale(0.96); }
 
 .doctor-sidebar :focus-visible { outline: 3px solid #7ed957; outline-offset: -3px; }
 
 @media (max-width: 768px) {
-  .doctor-sidebar {
-    position: static;
-    width: 100%;
-    min-width: 0;
-    height: auto;
-    padding: 12px 8px;
-  }
-  .doctor-sidebar nav { flex-direction: row; flex-wrap: wrap; gap: 4px; }
-  .doctor-sidebar a,
-  .doctor-sidebar a.active,
-  .doctor-sidebar button {
-    min-height: 40px;
-    margin-right: 0;
-    padding: 0 12px;
-    border-radius: 8px;
-    font-size: 15px;
-  }
-  .doctor-sidebar button { margin: 8px 0 0; }
+    .doctor-sidebar {
+        position: static;
+        width: 100%;
+        height: auto;
+        padding: 10px;
+    }
+    .doctor-sidebar nav { flex-direction: row; flex-wrap: wrap; gap: 4px; }
+    .doctor-sidebar nav a.active { margin-right: 0; border-radius: 8px; }
+    .doctor-sidebar button { margin-top: 8px; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .doctor-sidebar * { transition: none !important; }
 }
