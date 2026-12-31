@@ -1,4 +1,4 @@
-#  Healed — AI-Powered Healthcare Management System
+#  Healed - An Healthcare Management System
 
 **Connecting healthcare with artificial intelligence.**
 
