@@ -8,6 +8,8 @@ import {
 
 // Authentication
 import { AuthProvider, useAuth } from "./context/AuthContext";
+// Home Page 
+import Home from "./pages/Home";
 
 // Layouts
 import PatientLayout from "./layouts/PatientLayout";
@@ -47,7 +49,7 @@ function RoleRedirect() {
     }
 
     if (!user) {
-        return <Navigate to="/login" replace />;
+        return <Home />;
     }
 
     switch (user.role) {
@@ -247,9 +249,14 @@ function AppRoutes() {
             
             
             {/*Voice Assistant*/}
-            <Route path = "voice-assistant"
-            element = {<VoiceAssistant/>}
-            />
+            <Route
+    path="/voice-assistant"
+    element={
+        <ProtectedRoute allowedRoles={["patient"]}>
+            <VoiceAssistant />
+        </ProtectedRoute>
+    }
+/>
 
         </Routes>
     );

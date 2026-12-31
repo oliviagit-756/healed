@@ -1,0 +1,729 @@
+
+.healed-home {
+    --hh-green: #7bd653;
+    --hh-dark: #193e2b;
+    --hh-text: #617568;
+    --hh-light: #f5faf2;
+
+    width: 100%;
+    min-height: 100vh;
+    background: #fafcf9;
+    color: var(--hh-dark);
+    font-family: "Inter", "Segoe UI", sans-serif;
+    overflow: hidden;
+}
+
+.healed-home * {
+    box-sizing: border-box;
+}
+
+.healed-home a {
+    text-decoration: none;
+}
+
+.healed-home h1,
+.healed-home h2,
+.healed-home h3,
+.healed-home p {
+    margin-top: 0;
+}
+
+/* Navigation */
+
+.hh-navbar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 24px 7%;
+    background: #ffffff;
+    border-bottom: 1px solid #edf2eb;
+}
+
+.hh-logo {
+    font-size: 32px;
+    font-weight: 800;
+    letter-spacing: -1.8px;
+    color: var(--hh-dark);
+}
+
+.hh-logo span {
+    color: #69b947;
+}
+
+.hh-nav-links {
+    display: flex;
+    align-items: center;
+    gap: 36px;
+}
+
+.hh-nav-links a {
+    color: var(--hh-text);
+    font-size: 14px;
+    font-weight: 500;
+    transition: color 0.2s;
+}
+
+.hh-nav-links a:hover {
+    color: #69b947;
+}
+
+/* Buttons */
+
+.hh-button,
+.hh-outline-button,
+.hh-cta-button {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    padding: 15px 26px;
+    border-radius: 10px;
+    font-size: 14px;
+    font-weight: 600;
+    transition: all 0.25s ease;
+    color: white;
+}
+
+.hh-button {
+    background: var(--hh-dark);
+    color: white;
+    border: 1px solid var(--hh-dark);
+}
+
+.hh-button:hover {
+    background: #326144;
+    transform: translateY(-3px);
+    box-shadow: 0 8px 20px #193e2b20;
+}
+
+.hh-outline-button {
+    border: 1px solid #b8cdb2;
+    color: var(--hh-dark);
+}
+
+.hh-outline-button:hover {
+    background: #eaf5e4;
+}
+
+/* Hero Section */
+
+.hh-hero {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    align-items: center;
+    gap: 50px;
+    min-height: 650px;
+    padding: 80px 7%;
+    background:
+        radial-gradient(
+            ellipse at 85% 45%,
+            #d6efc8 0%,
+            transparent 48%
+        ),
+        #fafcf9;
+}
+
+.hh-hero-content {
+    animation: hhFadeUp 0.8s ease both;
+}
+
+.hh-tag {
+    display: inline-block;
+    background: #e6f4dd;
+    border: 1px solid #d5ebcb;
+    color: #4d8736;
+    padding: 10px 17px;
+    border-radius: 30px;
+    font-size: 11px;
+    font-weight: 700;
+    letter-spacing: 1.5px;
+    margin-bottom: 24px;
+}
+
+.hh-hero h1 {
+    font-size: clamp(42px, 5vw, 76px);
+    line-height: 1.08;
+    font-weight: 800;
+    letter-spacing: -3px;
+    margin-bottom: 25px;
+}
+
+.hh-hero h1 span {
+    color: #64ae43;
+}
+
+.hh-hero-content > p {
+    font-size: 17px;
+    line-height: 1.9;
+    color: var(--hh-text);
+    max-width: 540px;
+}
+
+.hh-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 15px;
+    margin-top: 32px;
+}
+
+.hh-trust {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 18px;
+    margin-top: 30px;
+    color: #68845e;
+    font-size: 12px;
+    font-weight: 500;
+}
+
+/* Hero Visual */
+
+.hh-hero-visual {
+    position: relative;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    min-height: 490px;
+    isolation: isolate;
+}
+
+.hh-orbit {
+    position: absolute;
+    border-radius: 50%;
+    z-index: -1;
+}
+
+.hh-orbit-one {
+    width: 420px;
+    height: 420px;
+    background: #cce8bc;
+}
+
+.hh-orbit-two {
+    width: 465px;
+    height: 465px;
+    border: 2px dashed #b5d7a5;
+}
+
+/* Phone Mockup */
+
+.hh-phone {
+    position: relative;
+    width: 260px;
+    min-height: 440px;
+    background: #ffffff;
+    border: 9px solid #244a34;
+    border-radius: 36px;
+    padding: 25px 16px 20px;
+    box-shadow: 0 30px 60px #244a3433;
+    transform: rotate(-5deg);
+}
+
+.hh-phone-notch {
+    width: 70px;
+    height: 7px;
+    background: #d7e3d5;
+    border-radius: 20px;
+    margin: -10px auto 24px;
+}
+
+.hh-phone-content > small {
+    font-size: 9px;
+    letter-spacing: 1.5px;
+    color: #75916b;
+}
+
+.hh-phone-content h2 {
+    font-size: 23px;
+    margin: 8px 0;
+}
+
+.hh-phone-content > p {
+    font-size: 11px;
+    color: var(--hh-text);
+}
+
+.hh-health-card {
+    background: #edf7e7;
+    padding: 16px;
+    border-radius: 15px;
+    margin: 20px 0 15px;
+}
+
+.hh-health-card span {
+    font-size: 11px;
+    color: #527a43;
+}
+
+.hh-health-card svg {
+    display: block;
+    width: 100%;
+    margin: 10px 0;
+}
+
+.hh-health-card strong {
+    font-size: 11px;
+}
+
+.hh-phone-row {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    background: #f3f6f1;
+    padding: 13px;
+    border-radius: 9px;
+    margin-bottom: 10px;
+    font-size: 11px;
+    font-weight: 500;
+}
+
+.hh-phone-ai {
+    text-align: center;
+    background: var(--hh-dark);
+    color: white;
+    border-radius: 10px;
+    padding: 14px;
+    font-size: 12px;
+    margin-top: 15px;
+}
+
+/* Glassmorphism - Only Two Cards */
+
+.hh-glass {
+    position: absolute;
+    z-index: 2;
+    background: rgba(255, 255, 255, 0.48);
+    backdrop-filter: blur(20px);
+    -webkit-backdrop-filter: blur(20px);
+    border: 1px solid rgba(255, 255, 255, 0.85);
+    border-radius: 20px;
+    box-shadow: 0 15px 40px rgba(38, 80, 42, 0.12);
+}
+
+.hh-voice-card {
+    top: 35px;
+    right: 0;
+    width: 230px;
+    padding: 20px;
+    animation: hhFloat 5s ease-in-out infinite;
+}
+
+.hh-glass-heading {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+}
+
+.hh-mic {
+    display: grid;
+    place-items: center;
+    width: 38px;
+    height: 38px;
+    background: #d9efcc;
+    border-radius: 12px;
+}
+
+.hh-glass strong {
+    display: block;
+    font-size: 13px;
+}
+
+.hh-glass small {
+    display: block;
+    font-size: 10px;
+    color: var(--hh-text);
+    margin-top: 5px;
+}
+
+.hh-voice-card p {
+    font-size: 11px;
+    color: var(--hh-text);
+    margin: 0;
+}
+
+.hh-wave {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    height: 70px;
+}
+
+.hh-wave span {
+    display: block;
+    width: 5px;
+    border-radius: 10px;
+    background: linear-gradient(#9be477, #4c9b35);
+    animation: hhWave 1.2s ease-in-out infinite alternate;
+}
+
+.hh-booking-card {
+    bottom: 45px;
+    left: 0;
+    padding: 18px;
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    animation: hhFloat 5s ease-in-out infinite;
+    animation-delay: 1s;
+}
+
+.hh-success-icon {
+    display: grid;
+    place-items: center;
+    width: 40px;
+    height: 40px;
+    background: #d6efca;
+    color: #43883b;
+    border-radius: 50%;
+    font-size: 21px;
+    font-weight: bold;
+}
+
+/* Features Section */
+
+.hh-features {
+    padding: 90px 7%;
+    background: white;
+}
+
+.hh-section-heading {
+    text-align: center;
+    max-width: 750px;
+    margin: 0 auto 45px;
+}
+
+.hh-section-heading > span {
+    font-size: 11px;
+    font-weight: 700;
+    letter-spacing: 2px;
+    color: #65a747;
+}
+
+.hh-section-heading h2 {
+    font-size: clamp(28px, 3.5vw, 43px);
+    letter-spacing: -1.5px;
+    line-height: 1.2;
+    margin: 15px 0;
+}
+
+.hh-section-heading p {
+    color: var(--hh-text);
+    font-size: 15px;
+    line-height: 1.8;
+}
+
+.hh-feature-grid,
+.hh-role-grid {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 25px;
+    max-width: 1250px;
+    margin: auto;
+}
+
+.hh-feature-card,
+.hh-role-card {
+    background: #ffffff;
+    border: 1px solid #e2ebdf;
+    border-radius: 20px;
+    padding: 32px;
+    transition: all 0.3s ease;
+}
+
+.hh-feature-card:hover,
+.hh-role-card:hover {
+    transform: translateY(-8px);
+    border-color: #a7d691;
+    box-shadow: 0 18px 40px #254c3010;
+}
+
+.hh-feature-icon,
+.hh-role-icon {
+    display: grid;
+    place-items: center;
+    width: 58px;
+    height: 58px;
+    background: #e9f5e2;
+    border-radius: 15px;
+    color: #4f9239;
+    font-size: 28px;
+    margin-bottom: 24px;
+}
+
+.hh-feature-card h3,
+.hh-role-card h3 {
+    font-size: 21px;
+    margin-bottom: 12px;
+}
+
+.hh-feature-card p,
+.hh-role-card p {
+    color: var(--hh-text);
+    font-size: 14px;
+    line-height: 1.8;
+    margin-bottom: 25px;
+}
+
+.hh-feature-card a,
+.hh-role-card a {
+    color: #519b35;
+    font-size: 13px;
+    font-weight: 700;
+}
+
+/* About Section */
+
+.hh-about {
+    background: #eef6e9;
+    padding: 90px 7%;
+}
+
+.hh-role-card {
+    text-align: center;
+}
+
+.hh-role-icon {
+    margin: 0 auto 24px;
+}
+
+/* Call To Action */
+
+.hh-cta-wrapper {
+    padding: 70px 7%;
+    background: #ffffff;
+}
+
+.hh-cta {
+    position: relative;
+    overflow: hidden;
+    padding: 65px 25px;
+    border-radius: 28px;
+    text-align: center;
+    background:
+        radial-gradient(
+            circle at 90% 20%,
+            #427c4b,
+            transparent 45%
+        ),
+        #193e2b;
+    color: #ffffff;
+}
+
+.hh-cta > span {
+    font-size: 11px;
+    letter-spacing: 2px;
+    color: #b9e9a5;
+}
+
+.hh-cta h2 {
+    color: #ffffff;
+    font-size: clamp(28px, 4vw, 46px);
+    letter-spacing: -1.5px;
+    margin: 20px 0;
+}
+
+.hh-cta p {
+    color: #d2e5cd;
+    font-size: 15px;
+    margin-bottom: 30px;
+}
+
+.hh-cta-button {
+    background: var(--hh-green);
+    color: var(--hh-dark);
+}
+
+.hh-cta-button:hover {
+    background: #a2e786;
+    transform: translateY(-3px);
+}
+
+/* Footer */
+
+.hh-footer {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 20px;
+    padding: 35px 7%;
+    border-top: 1px solid #e3ebe0;
+}
+
+.hh-footer p {
+    color: var(--hh-text);
+    font-size: 12px;
+    margin: 10px 0 0;
+}
+
+/* Animations */
+
+@keyframes hhFloat {
+    0%, 100% {
+        transform: translateY(0);
+    }
+    50% {
+        transform: translateY(-12px);
+    }
+}
+
+@keyframes hhWave {
+    from {
+        transform: scaleY(0.4);
+    }
+    to {
+        transform: scaleY(1);
+    }
+}
+
+@keyframes hhFadeUp {
+    from {
+        opacity: 0;
+        transform: translateY(25px);
+    }
+    to {
+        opacity: 1;
+        transform: translateY(0);
+    }
+}
+
+/* Tablet */
+
+@media (max-width: 1000px) {
+    .hh-hero {
+        grid-template-columns: 1fr;
+        text-align: center;
+        padding-top: 60px;
+    }
+
+    .hh-hero-content > p {
+        margin-left: auto;
+        margin-right: auto;
+    }
+
+    .hh-actions,
+    .hh-trust {
+        justify-content: center;
+    }
+
+    .hh-hero-visual {
+        max-width: 550px;
+        width: 100%;
+        margin: auto;
+    }
+
+    .hh-feature-grid,
+    .hh-role-grid {
+        gap: 15px;
+    }
+
+    .hh-feature-card,
+    .hh-role-card {
+        padding: 22px;
+    }
+}
+
+/* Mobile */
+
+@media (max-width: 650px) {
+    .hh-navbar {
+        padding: 18px 5%;
+    }
+
+    .hh-logo {
+        font-size: 27px;
+    }
+
+    .hh-nav-links {
+        display: none;
+    }
+
+    .hh-hero {
+        padding: 50px 5%;
+        gap: 20px;
+    }
+
+    .hh-hero h1 {
+        font-size: 46px;
+        letter-spacing: -2px;
+    }
+
+    .hh-hero-content > p {
+        font-size: 14px;
+    }
+
+    .hh-button,
+    .hh-outline-button {
+        padding: 12px 18px;
+        font-size: 12px;
+    }
+
+    .hh-hero-visual {
+        min-height: 400px;
+    }
+
+    .hh-orbit-one {
+        width: 280px;
+        height: 280px;
+    }
+
+    .hh-orbit-two {
+        width: 310px;
+        height: 310px;
+    }
+
+    .hh-phone {
+        transform: rotate(-5deg) scale(0.8);
+    }
+
+    .hh-voice-card {
+        width: 170px;
+        padding: 12px;
+        top: 25px;
+        right: 0;
+    }
+
+    .hh-glass strong {
+        font-size: 11px;
+    }
+
+    .hh-glass small {
+        font-size: 9px;
+    }
+
+    .hh-wave {
+        gap: 4px;
+    }
+
+    .hh-booking-card {
+        bottom: 30px;
+        padding: 12px;
+    }
+
+    .hh-feature-grid,
+    .hh-role-grid {
+        grid-template-columns: 1fr;
+    }
+
+    .hh-features,
+    .hh-about {
+        padding: 60px 5%;
+    }
+
+    .hh-cta-wrapper {
+        padding: 40px 5%;
+    }
+
+    .hh-footer {
+        flex-direction: column;
+        text-align: center;
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .healed-home *,
+    .healed-home *::before,
+    .healed-home *::after {
+        animation: none !important;
+        transition: none !important;
+    }
+}
