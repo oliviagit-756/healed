@@ -1,32 +1,57 @@
-// Hands-free voice loop: listen -> transcribe -> chat -> speak, with interruption.
+// Hands-free voice assistant:
+// Listen -> Transcribe -> AI Chat -> Speak
+// The user can interrupt while the AI is speaking.
+
+import { speakNaturally } from "./natural_speech.js";
 export function createVoiceAssistant({
-  request,   // (path, body) => parsed JSON response
-  onUser = () => {}, onReply = () => {}, onState = () => {}, onError = console.error,
+  request,
+  synthesize, // (text, signal) => Promise<Blob>
+  onUser = () => {},
+  onReply = () => {},
+  onState = () => {},
+  onError = console.error,
 }) {
-  const SILENCE_MS = 1100;   // pause that ends the patient's turn
-  const THRESHOLD = 0.025;   // mic loudness that counts as speech
-  const BARGE_IN = 0.06;     // higher while the AI talks, to ignore its echo
+  const SILENCE_MS = 1100;
+  const THRESHOLD = 0.025;
+  const BARGE_IN = 0.04; // Raise if the AI interrupts itself.
+  const GAP_MS = 200; // Short dips between syllables still count as speech.
 
   let stream, ctx, analyser, recorder, timer, abort;
-  let state = "off", chunks = [];
+  let state = "off";
+  let chunks = [];
   let floor = 0.01;
-  let loudSince = 0, lastLoud = 0, heard = false, recordStart = 0;
+  let loudSince = 0;
+  let lastLoud = 0;
+  let heard = false;
+  let recordStart = 0;
 
-  const setState = (s) => { state = s; onState(s); };
+  const setState = (s) => {
+    state = s;
+    onState(s);
+  };
 
   function record() {
-    chunks = []; heard = false; loudSince = 0;
+    if (!stream || !stream.active) return;
+
+    chunks = [];
+    heard = false;
+    loudSince = 0;
     recordStart = performance.now();
     recorder = new MediaRecorder(stream);
+
     const own = chunks;
-    recorder.ondataavailable = (e) => own.push(e.data);
+    recorder.ondataavailable = (event) => {
+      if (event.data.size > 0) own.push(event.data);
+    };
     recorder.start();
   }
 
   function stopRecorder() {
     return new Promise((resolve) => {
       if (!recorder || recorder.state === "inactive") return resolve(null);
-      const own = chunks, type = recorder.mimeType;
+
+      const own = chunks;
+      const type = recorder.mimeType;
       recorder.onstop = () => resolve(new Blob(own, { type }));
       recorder.stop();
     });
@@ -35,94 +60,119 @@ export function createVoiceAssistant({
   function loudness() {
     const data = new Float32Array(analyser.fftSize);
     analyser.getFloatTimeDomainData(data);
-    return Math.sqrt(data.reduce((sum, x) => sum + x * x, 0) / data.length);
+    return Math.sqrt(data.reduce((sum, v) => sum + v * v, 0) / data.length);
   }
 
   function tick() {
     if (state !== "listening" && state !== "speaking") return;
+
     const now = performance.now();
     const level = loudness();
-    floor = level < floor ? level : floor * 0.998 + level * 0.002;
-    const base = state === "speaking" ? BARGE_IN : THRESHOLD;
-    const loud = level > Math.max(base, floor * 3);
-    if (loud) { loudSince ||= now; lastLoud = now; } else loudSince = 0;
-    const speech = loudSince && now - loudSince > (state === "speaking" ? 300 : 150);
+    const speaking = state === "speaking";
 
-    if (state === "speaking") {
-      if (speech) { stopSpeaking(); heard = true; setState("listening"); }
+    // Don't let the AI's own voice raise the noise floor.
+    if (level < floor) floor = level;
+    else if (!speaking) floor = floor * 0.998 + level * 0.002;
+
+    const loud = level > Math.max(speaking ? BARGE_IN : THRESHOLD, floor * 3);
+
+    if (loud) {
+      loudSince ||= now;
+      lastLoud = now;
+    } else if (now - lastLoud > GAP_MS) {
+      loudSince = 0;
+    }
+
+    const speech =
+      loudSince && lastLoud - loudSince >= (speaking ? 250 : 150);
+
+    if (speaking) {
+      if (speech) {
+        // Keep the current recording: it holds the user's first words.
+        heard = true;
+        setState("listening");
+        stopSpeaking();
+      } else if (!loudSince && now - recordStart > 4000) {
+        // Drop old audio so the next transcript isn't full of silence.
+        recorder?.stop();
+        record();
+      }
       return;
     }
+
     if (speech) heard = true;
-    if (heard && now - lastLoud > SILENCE_MS) return void handleTurn();
-    // Restart during silence so recordings don't begin with a long gap.
+
+    if (heard && now - lastLoud > SILENCE_MS) {
+      handleTurn();
+      return;
+    }
+
     if (!heard && !loudSince && now - recordStart > 4000) {
-      recorder.stop(); record();
+      recorder?.stop();
+      record();
     }
   }
 
   async function handleTurn() {
-    setState("thinking");   // no interrupting here, so a booking isn't lost midway
+    if (state !== "listening") return;
+
+    setState("thinking");
+
     try {
       const blob = await stopRecorder();
+
+      if (!blob || !blob.size) return resume();
+
       const form = new FormData();
       const ext = blob.type.includes("mp4") ? "mp4" : "webm";
       form.append("audio", blob, `speech.${ext}`);
-      const heardText = (await request("/ai/transcribe", form)).data.transcript;
+
+      const transcription = await request("/ai/transcribe", form);
       if (state === "off") return;
+
+      const heardText = transcription.data.transcript;
+      if (!heardText?.trim()) return resume();
+
       onUser(heardText);
+
       const { data } = await request("/ai/chat", { message: heardText });
       if (state === "off") return;
+
       onReply(data.response);
       await speak(data.response, data.private);
     } catch (err) {
       if (err.name !== "AbortError") onError(err);
       await stopRecorder();
       stopSpeaking();
-      if (state !== "off") { setState("listening"); record(); }
+      resume();
     }
   }
 
-  const forSpeech = (t) => t
-    .replace(/(\d+)\/(\d+) mmHg/g, "$1 over $2")
-    .replace(/\bbpm\b/g, "beats per minute");
-
-  const sentences = (t) => t
-    .split(/(?<!\b(?:Dr|Mr|Mrs|Ms)\.)(?<=[.!?])\s+|\n+/)
-    .filter((s) => s.trim());
-
-  // Private replies use only voices installed on the device.
-  function pickVoice(isPrivate) {
-    const voices = speechSynthesis.getVoices()
-      .filter((v) => v.lang.startsWith("en") && (!isPrivate || v.localService));
-    const score = (v) => (/natural/i.test(v.name) ? 4 : 0) +
-      (/google/i.test(v.name) ? 2 : 0) + (v.lang === "en-IN" ? 1 : 0);
-    return voices.sort((x, y) => score(y) - score(x))[0];
-  }
-
-  function say(text, voice, signal) {
-    return new Promise((resolve) => {
-      const u = new SpeechSynthesisUtterance(text);
-      if (voice) u.voice = voice;
-      u.lang = voice?.lang || "en-IN";
-      u.onend = u.onerror = resolve;
-      signal.addEventListener("abort", resolve);
-      speechSynthesis.speak(u);
-    });
+  function resume() {
+    if (state === "off") return;
+    setState("listening");
+    record();
   }
 
   async function speak(text, isPrivate) {
     abort = new AbortController();
     const { signal } = abort;
-    const voice = pickVoice(isPrivate);
 
+    speechSynthesis.cancel();
     setState("speaking");
-    record();               // capture the start of any interruption
-    for (const part of sentences(forSpeech(text))) {
-      if (signal.aborted) return;
-      await say(part, voice, signal);
+    record();
+
+    try {
+      await speakNaturally(text, { isPrivate, signal, synthesize });
+    } catch (err) {
+      // An interrupted request must not restart the recorder,
+      // or the user's words would be lost.
+      if (!signal.aborted) throw err;
     }
+
     if (!signal.aborted && state === "speaking") {
-      recorder.stop(); record(); setState("listening");
+      recorder?.stop();
+      resume();
     }
   }
 
@@ -132,29 +182,58 @@ export function createVoiceAssistant({
   }
 
   return {
-    async start() {          // call from a button click (browsers require it)
+    async start() {
       if (state !== "off") return;
+
       setState("starting");
+
       try {
         stream = await navigator.mediaDevices.getUserMedia({
-          audio: { echoCancellation: true, noiseSuppression: true },
+          audio: {
+            echoCancellation: true,
+            noiseSuppression: true,
+            autoGainControl: true,
+          },
         });
-      } catch (err) { setState("off"); return onError(err); }
-      ctx = new AudioContext();
-      await ctx.resume();
-      analyser = ctx.createAnalyser();
-      ctx.createMediaStreamSource(stream).connect(analyser);
-      speechSynthesis.getVoices();   // start loading the voice list
-      record(); setState("listening");
-      timer = setInterval(tick, 50);
+      } catch (err) {
+        setState("off");
+        return onError(err);
+      }
+
+      try {
+        ctx = new AudioContext();
+        await ctx.resume();
+        analyser = ctx.createAnalyser();
+        analyser.fftSize = 2048;
+        ctx.createMediaStreamSource(stream).connect(analyser);
+        speechSynthesis.getVoices();
+        record();
+        setState("listening");
+        timer = setInterval(tick, 50);
+      } catch (err) {
+        this.stop();
+        onError(err);
+      }
     },
+
+    // Call this from a "Stop talking" button as a backup.
+    interrupt() {
+      if (state !== "speaking") return;
+      stopSpeaking();
+      recorder?.stop();
+      resume();
+    },
+
     stop() {
       setState("off");
       clearInterval(timer);
       stopSpeaking();
-      if (recorder?.state !== "inactive") recorder?.stop();
-      stream?.getTracks().forEach((t) => t.stop());
+      if (recorder && recorder.state !== "inactive") recorder.stop();
+      stream?.getTracks().forEach((track) => track.stop());
       ctx?.close();
+      stream = null;
+      ctx = null;
+      analyser = null;
     },
   };
 }

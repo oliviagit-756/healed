@@ -1,8 +1,60 @@
 
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useState, useCallback } from "react";
 import { useNavigate } from "react-router-dom";
 import api from "../../services/api";
 import "./DoctorAppointments.css";
+
+const statusOf = (appointment) => {
+  const status = String(appointment.status || "")
+    .trim()
+    .toLowerCase();
+
+  return ["accepted", "confirmed", "booked"].includes(status)
+    ? "confirmed"
+    : status;
+};
+
+const scheduledAt = (appointment) => {
+  const date = String(appointment.appointment_date || "").slice(0, 10);
+  const time = String(appointment.appointment_time || "").trim();
+
+  return Date.parse(
+    `${date}T${time.length === 5 ? time + ":00" : time}+05:30`
+  );
+};
+
+const getISTDate = (timestamp) => {
+  const parts = new Intl.DateTimeFormat("en-GB", {
+    timeZone: "Asia/Kolkata",
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+  }).formatToParts(new Date(timestamp));
+
+  const get = (type) =>
+    parts.find((part) => part.type === type)?.value;
+
+  return `${get("year")}-${get("month")}-${get("day")}`;
+};
+
+const canConsult = (appointment, now) => {
+  const status = statusOf(appointment);
+
+  if (status === "in progress") return true;
+
+  const appointmentDate = String(
+    appointment.appointment_date || ""
+  ).slice(0, 10);
+
+  const scheduled = scheduledAt(appointment);
+
+  return (
+    status === "confirmed" &&
+    appointmentDate === getISTDate(now) &&
+    Number.isFinite(scheduled) &&
+    now >= scheduled
+  );
+};
 
 const DoctorAppointments = () => {
   const navigate = useNavigate();
@@ -12,14 +64,13 @@ const DoctorAppointments = () => {
   const [error, setError] = useState("");
   const [search, setSearch] = useState("");
   const [statusFilter, setStatusFilter] = useState("All");
+  const [now, setNow] = useState(Date.now());
 
-  useEffect(() => {
-    fetchAppointments();
-  }, []);
-
-  const fetchAppointments = async () => {
+  // Fetch appointments
+  const fetchAppointments = useCallback(async (showLoading = true) => {
     try {
-      setLoading(true);
+      if (showLoading) setLoading(true);
+
       setError("");
 
       const response = await api.get("/appointments");
@@ -35,9 +86,32 @@ const DoctorAppointments = () => {
     } finally {
       setLoading(false);
     }
-  };
+  }, []);
 
+  // Initial load and automatic refresh
+  useEffect(() => {
+    fetchAppointments();
+
+    const refreshInterval = setInterval(() => {
+      fetchAppointments(false);
+    }, 30000);
+
+    const clockInterval = setInterval(() => {
+      setNow(Date.now());
+    }, 1000);
+
+    return () => {
+      clearInterval(refreshInterval);
+      clearInterval(clockInterval);
+    };
+  }, [fetchAppointments]);
+
+  // Open consultation only when eligible
   const handlePatientClick = (appointment) => {
+    if (!canConsult(appointment, Date.now())) {
+      return;
+    }
+
     navigate(
       `/doctor/consultation/${appointment.appointment_id}`,
       {
@@ -52,6 +126,7 @@ const DoctorAppointments = () => {
     );
   };
 
+  // Search and filter
   const filteredAppointments = useMemo(() => {
     return appointments.filter((appointment) => {
       const searchValue = search.toLowerCase().trim();
@@ -68,8 +143,7 @@ const DoctorAppointments = () => {
 
       const matchesStatus =
         statusFilter === "All" ||
-        (appointment.status || "").toLowerCase() ===
-          statusFilter.toLowerCase();
+        statusOf(appointment) === statusFilter.toLowerCase();
 
       return matchesSearch && matchesStatus;
     });
@@ -78,7 +152,14 @@ const DoctorAppointments = () => {
   const formatDate = (date) => {
     if (!date) return "—";
 
-    return new Date(date).toLocaleDateString("en-IN", {
+    const parsed = new Date(
+      `${String(date).slice(0, 10)}T00:00:00+05:30`
+    );
+
+    if (Number.isNaN(parsed.getTime())) return "—";
+
+    return parsed.toLocaleDateString("en-IN", {
+      timeZone: "Asia/Kolkata",
       day: "2-digit",
       month: "short",
       year: "numeric",
@@ -89,11 +170,15 @@ const DoctorAppointments = () => {
     if (!time) return "—";
 
     const [hours, minutes] = String(time).split(":");
-    const date = new Date();
 
-    date.setHours(Number(hours), Number(minutes), 0);
+    const date = new Date(
+      `2000-01-01T${hours.padStart(2, "0")}:${minutes}:00+05:30`
+    );
+
+    if (Number.isNaN(date.getTime())) return "—";
 
     return date.toLocaleTimeString("en-IN", {
+      timeZone: "Asia/Kolkata",
       hour: "2-digit",
       minute: "2-digit",
       hour12: true,
@@ -111,7 +196,7 @@ const DoctorAppointments = () => {
 
         <button
           className="appointments-refresh"
-          onClick={fetchAppointments}
+          onClick={() => fetchAppointments()}
           disabled={loading}
         >
           Refresh
@@ -127,12 +212,11 @@ const DoctorAppointments = () => {
         </div>
 
         <div className="appointment-summary-card">
-          <span>Confirmed</span>
+          <span>Booked</span>
           <strong>
             {
               appointments.filter(
-                (item) =>
-                  (item.status || "").toLowerCase() === "confirmed"
+                (item) => statusOf(item) === "confirmed"
               ).length
             }
           </strong>
@@ -143,8 +227,7 @@ const DoctorAppointments = () => {
           <strong>
             {
               appointments.filter(
-                (item) =>
-                  (item.status || "").toLowerCase() === "completed"
+                (item) => statusOf(item) === "completed"
               ).length
             }
           </strong>
@@ -167,10 +250,10 @@ const DoctorAppointments = () => {
           onChange={(e) => setStatusFilter(e.target.value)}
         >
           <option value="All">All Statuses</option>
-          <option value="Confirmed">Confirmed</option>
-          <option value="In Progress">In Progress</option>
-          <option value="Completed">Completed</option>
-          <option value="Cancelled">Cancelled</option>
+          <option value="confirmed">Booked</option>
+          <option value="in progress">In Progress</option>
+          <option value="completed">Completed</option>
+          <option value="cancelled">Cancelled</option>
         </select>
 
       </div>
@@ -184,7 +267,7 @@ const DoctorAppointments = () => {
         <div className="appointments-error">
           {error}
 
-          <button onClick={fetchAppointments}>
+          <button onClick={() => fetchAppointments()}>
             Try Again
           </button>
         </div>
@@ -216,15 +299,21 @@ const DoctorAppointments = () => {
 
             <tbody>
               {filteredAppointments.map((appointment) => {
-                const status = (
-                  appointment.status || ""
-                ).toLowerCase();
+                const status = statusOf(appointment);
 
-                const canStartConsultation = [
-                  "confirmed",
-                  "accepted",
-                  "in progress",
-                ].includes(status);
+                const canStartConsultation = canConsult(
+                  appointment,
+                  now
+                );
+
+                const appointmentDate = String(
+                  appointment.appointment_date || ""
+                ).slice(0, 10);
+
+                const isPastDate =
+                  appointmentDate < getISTDate(now);
+
+                const scheduled = scheduledAt(appointment);
 
                 return (
                   <tr key={appointment.appointment_id}>
@@ -241,7 +330,12 @@ const DoctorAppointments = () => {
                         onClick={() =>
                           handlePatientClick(appointment)
                         }
-                        title="Open patient consultation"
+                        disabled={!canStartConsultation}
+                        title={
+                          canStartConsultation
+                            ? "Open patient consultation"
+                            : "Consultation unavailable"
+                        }
                       >
                         {appointment.patient_name || "Unknown Patient"}
                       </button>
@@ -279,9 +373,25 @@ const DoctorAppointments = () => {
                             ? "Continue"
                             : "Consult"}
                         </button>
+                      ) : status === "confirmed" ? (
+                        <span className="appointment-no-action">
+                          {!Number.isFinite(scheduled)
+                            ? "Invalid schedule"
+                            : isPastDate
+                            ? "Missed"
+                            : "Waiting for scheduled time"}
+                        </span>
+                      ) : status === "completed" ? (
+                        <span className="appointment-no-action">
+                          Completed
+                        </span>
+                      ) : status === "cancelled" ? (
+                        <span className="appointment-no-action">
+                          Cancelled
+                        </span>
                       ) : (
                         <span className="appointment-no-action">
-                          —
+                          {appointment.status || "—"}
                         </span>
                       )}
                     </td>

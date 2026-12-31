@@ -1,3 +1,4 @@
+
 /* =========================================
    DOCTOR CONSULTATION - HEALED
 ========================================= */
@@ -6,7 +7,9 @@
 .consultation-page,
 .doctor-consultation-page {
   --primary: #7bd653;
+  --primary-hover: #69c344;
   --dark-green: #256b35;
+  --dark-hover: #194e26;
   --light-green: #f1faed;
   --border: #dce5dc;
   --text: #202820;
@@ -61,12 +64,15 @@
   font-size: 14px;
   font-weight: 600;
   cursor: pointer;
-  transition: 0.2s ease;
+  transition: background 0.2s ease, transform 0.2s ease,
+    box-shadow 0.2s ease;
 }
 
 .back-btn:hover,
 .back-button:hover {
   background: #f1faed;
+  transform: translateY(-2px);
+  box-shadow: 0 4px 10px rgba(37, 107, 53, 0.10);
 }
 
 /* PATIENT INFORMATION */
@@ -130,6 +136,16 @@
   padding: 26px;
   margin-bottom: 24px;
   box-shadow: 0 3px 12px rgba(0, 0, 0, 0.035);
+  transition: box-shadow 0.25s ease, border-color 0.25s ease;
+}
+
+.consultation-card:hover,
+.consultation-section:hover,
+.clinical-section:hover,
+.history-section:hover,
+.records-section:hover {
+  border-color: #c8e6bd;
+  box-shadow: 0 5px 18px rgba(37, 107, 53, 0.06);
 }
 
 .consultation-card h2,
@@ -201,7 +217,8 @@
   font-family: inherit;
   font-size: 14px;
   outline: none;
-  transition: border-color 0.2s, box-shadow 0.2s;
+  transition: border-color 0.2s ease, box-shadow 0.2s ease,
+    background 0.2s ease;
 }
 
 :is(.doctor-consultation, .consultation-page, .doctor-consultation-page)
@@ -234,7 +251,9 @@ select {
   cursor: not-allowed;
 }
 
-/* BUTTONS */
+/* =========================================
+   BUTTONS - COMMON STYLING
+========================================= */
 
 :is(.doctor-consultation, .consultation-page, .doctor-consultation-page)
 button {
@@ -242,8 +261,46 @@ button {
   font-weight: 600;
   font-size: 14px;
   cursor: pointer;
-  transition: 0.2s ease;
+  border-radius: 9px;
+  transition:
+    background 0.22s ease,
+    color 0.22s ease,
+    border-color 0.22s ease,
+    transform 0.18s ease,
+    box-shadow 0.22s ease;
 }
+
+/* Apply a consistent appearance to buttons without a specific class. */
+
+:is(.doctor-consultation, .consultation-page, .doctor-consultation-page)
+button:not(.save-btn):not(.save-button):not(.primary-btn)
+:not(.complete-btn):not(.complete-button):not(.complete-consultation-btn)
+:not(.secondary-btn):not(.cancel-btn):not(.back-btn):not(.back-button)
+:not(.add-record-btn) {
+  background: #f1faed;
+  color: #256b35;
+  border: 1px solid #cfe4c8;
+  padding: 11px 18px;
+}
+
+:is(.doctor-consultation, .consultation-page, .doctor-consultation-page)
+button:not(:disabled):hover {
+  transform: translateY(-2px);
+}
+
+:is(.doctor-consultation, .consultation-page, .doctor-consultation-page)
+button:not(:disabled):active {
+  transform: translateY(1px) scale(0.98);
+  box-shadow: none;
+}
+
+:is(.doctor-consultation, .consultation-page, .doctor-consultation-page)
+button:focus-visible {
+  outline: 3px solid rgba(123, 214, 83, 0.35);
+  outline-offset: 3px;
+}
+
+/* ACTION CONTAINERS */
 
 .consultation-actions,
 .form-actions,
@@ -257,15 +314,18 @@ button {
   margin-top: 24px;
 }
 
+/* SAVE / PRIMARY BUTTON */
+
 .save-btn,
 .save-button,
 .primary-btn,
 .add-record-btn {
   background: #7bd653;
   color: #173b20;
-  border: none;
+  border: 1px solid #7bd653;
   padding: 13px 24px;
-  border-radius: 8px;
+  border-radius: 9px;
+  box-shadow: 0 3px 8px rgba(123, 214, 83, 0.18);
 }
 
 .save-btn:hover,
@@ -273,42 +333,57 @@ button {
 .primary-btn:hover,
 .add-record-btn:hover {
   background: #69c344;
+  border-color: #69c344;
+  box-shadow: 0 5px 13px rgba(105, 195, 68, 0.25);
 }
+
+/* COMPLETE CONSULTATION */
 
 .complete-btn,
 .complete-button,
 .complete-consultation-btn {
   background: #256b35;
   color: #ffffff;
-  border: none;
-  border-radius: 8px;
+  border: 1px solid #256b35;
+  border-radius: 9px;
   padding: 13px 24px;
+  box-shadow: 0 3px 8px rgba(37, 107, 53, 0.15);
 }
 
 .complete-btn:hover,
 .complete-button:hover,
 .complete-consultation-btn:hover {
   background: #194e26;
+  border-color: #194e26;
+  box-shadow: 0 5px 13px rgba(37, 107, 53, 0.22);
 }
+
+/* SECONDARY / CANCEL BUTTON */
 
 .secondary-btn,
 .cancel-btn {
   background: #ffffff;
   border: 1px solid #cdd8cd;
   color: #344b39;
-  border-radius: 8px;
+  border-radius: 9px;
   padding: 12px 22px;
 }
 
 .secondary-btn:hover,
 .cancel-btn:hover {
   background: #f2f6f2;
+  border-color: #a9c5a9;
+  box-shadow: 0 4px 10px rgba(0, 0, 0, 0.05);
 }
+
+/* DISABLED BUTTONS */
 
 :is(.doctor-consultation, .consultation-page, .doctor-consultation-page)
 button:disabled {
   opacity: 0.55;
   cursor: not-allowed;
+  transform: none;
+  box-shadow: none;
 }
 
 /* CONSULTATION STATUS */

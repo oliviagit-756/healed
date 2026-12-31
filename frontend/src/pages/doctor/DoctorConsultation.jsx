@@ -101,7 +101,6 @@ const DEPARTMENT_FIELDS = {
   ],
 };
 
-
 const COMMON_FIELDS = [
   { key: "chief_complaint", label: "Chief Complaint", type: "textarea" },
   { key: "diagnosis", label: "Diagnosis / Clinical Assessment", type: "textarea" },
@@ -110,7 +109,6 @@ const COMMON_FIELDS = [
   { key: "clinical_notes", label: "Clinical Notes", type: "textarea" },
   { key: "follow_up_date", label: "Follow-up Date", type: "date" },
 ];
-
 
 const EMPTY_COMMON = {
   chief_complaint: "",
@@ -121,19 +119,15 @@ const EMPTY_COMMON = {
   follow_up_date: "",
 };
 
-
 const formatLabel = (key) =>
   key
     .replace(/_/g, " ")
     .replace(/\b\w/g, (char) => char.toUpperCase());
 
-
 const formatDate = (value) => {
   if (!value) return "—";
-
   return new Date(value).toLocaleString("en-IN");
 };
-
 
 const getErrorMessage = (error) => {
   const detail = error.response?.data?.detail;
@@ -152,6 +146,53 @@ const getErrorMessage = (error) => {
     : "Unable to complete the operation. Please try again.";
 };
 
+// =====================================================
+// APPOINTMENT VALIDATION
+// =====================================================
+
+function canOpenAppointment(appointment) {
+  if (!appointment) return false;
+
+  const status = String(appointment.status || "")
+    .trim()
+    .toLowerCase();
+
+  if (status === "in progress") return true;
+
+  if (!["confirmed", "accepted", "booked"].includes(status)) {
+    return false;
+  }
+
+  const date = String(appointment.appointment_date || "").slice(0, 10);
+  const time = String(appointment.appointment_time || "").trim();
+
+  const scheduled = Date.parse(
+    `${date}T${time.length === 5 ? time + ":00" : time}+05:30`
+  );
+
+  return Number.isFinite(scheduled) && Date.now() >= scheduled;
+}
+
+// =====================================================
+// COUNT COMPLETED CLINICAL FIELDS
+// =====================================================
+
+const isFilled = (value) =>
+  value !== undefined &&
+  value !== null &&
+  String(value).trim() !== "";
+
+const countFilledFields = (object, excludedKeys = []) =>
+  Object.entries(object || {}).filter(
+    ([key, value]) =>
+      !excludedKeys.includes(key) && isFilled(value)
+  ).length;
+
+const RECORD_METADATA_KEYS = [
+  "record_id",
+  "consultation_id",
+  "recorded_at",
+];
 
 // =====================================================
 // MAIN COMPONENT
@@ -196,7 +237,6 @@ function DoctorConsultation() {
   const [historyError, setHistoryError] = useState("");
   const [success, setSuccess] = useState("");
 
-
   // =====================================================
   // INITIALIZE CONSULTATION
   // =====================================================
@@ -215,6 +255,15 @@ function DoctorConsultation() {
           );
         }
 
+        if (
+          actualAppointmentId &&
+          !canOpenAppointment(appointment)
+        ) {
+          throw new Error(
+            "Consultation is not available yet. Open an eligible appointment from the appointments page."
+          );
+        }
+
         const response = await api.post("/consultations", {
           patient_id: Number(patientId),
           appointment_id: actualAppointmentId,
@@ -222,8 +271,7 @@ function DoctorConsultation() {
             appointment?.reason?.trim() || "Not yet recorded",
         });
 
-        const consultationId =
-          response.data.consultation_id;
+        const consultationId = response.data.consultation_id;
 
         const consultationResponse = await api.get(
           `/consultations/${consultationId}`
@@ -265,7 +313,6 @@ function DoctorConsultation() {
             setHistoryError(getErrorMessage(err));
           }
         }
-
       } catch (err) {
         if (active) {
           setError(
@@ -288,13 +335,11 @@ function DoctorConsultation() {
     };
   }, [patientId, actualAppointmentId, appointment?.reason]);
 
-
   // =====================================================
   // DEPARTMENT CONFIGURATION
   // =====================================================
 
   const department = consultation?.department;
-
   const fields = DEPARTMENT_FIELDS[department] || [];
 
   const isCompleted =
@@ -308,7 +353,6 @@ function DoctorConsultation() {
       ? (weight / Math.pow(height / 100, 2)).toFixed(2)
       : "";
 
-
   // =====================================================
   // FORM HANDLERS
   // =====================================================
@@ -319,9 +363,9 @@ function DoctorConsultation() {
       [key]: value,
     }));
 
+    setError("");
     setSuccess("");
   };
-
 
   const handleRecordChange = (key, value) => {
     setRecordForm((previous) => ({
@@ -329,9 +373,9 @@ function DoctorConsultation() {
       [key]: value,
     }));
 
+    setError("");
     setSuccess("");
   };
-
 
   const buildCommonPayload = () => ({
     chief_complaint: commonForm.chief_complaint.trim(),
@@ -342,20 +386,13 @@ function DoctorConsultation() {
     follow_up_date: commonForm.follow_up_date || null,
   });
 
-
   const buildRecordPayload = () => {
     const payload = {};
 
     fields.forEach((field) => {
       const value = recordForm[field.key];
 
-      if (
-        value === undefined ||
-        value === null ||
-        String(value).trim() === ""
-      ) {
-        return;
-      }
+      if (!isFilled(value)) return;
 
       if (field.type === "number") {
         const number = Number(value);
@@ -368,18 +405,27 @@ function DoctorConsultation() {
           field.min !== undefined &&
           number < field.min
         ) {
-          throw new Error(`${field.label} is below the allowed minimum.`);
+          throw new Error(
+            `${field.label} is below the allowed minimum.`
+          );
         }
 
         if (
           field.max !== undefined &&
           number > field.max
         ) {
-          throw new Error(`${field.label} exceeds the allowed maximum.`);
+          throw new Error(
+            `${field.label} exceeds the allowed maximum.`
+          );
         }
 
-        if (field.step === 1 && !Number.isInteger(number)) {
-          throw new Error(`${field.label} must be a whole number.`);
+        if (
+          field.step === 1 &&
+          !Number.isInteger(number)
+        ) {
+          throw new Error(
+            `${field.label} must be a whole number.`
+          );
         }
 
         payload[field.key] = number;
@@ -391,17 +437,12 @@ function DoctorConsultation() {
     return payload;
   };
 
-
   // =====================================================
   // SAVE CONSULTATION DETAILS
+  // All common fields are optional.
   // =====================================================
 
   const saveConsultationDetails = async () => {
-    if (!commonForm.chief_complaint.trim()) {
-      setError("Enter the chief complaint.");
-      return;
-    }
-
     try {
       setSaving(true);
       setError("");
@@ -413,7 +454,6 @@ function DoctorConsultation() {
       );
 
       setSuccess("Consultation details saved successfully.");
-
     } catch (err) {
       setError(getErrorMessage(err));
     } finally {
@@ -421,9 +461,9 @@ function DoctorConsultation() {
     }
   };
 
-
   // =====================================================
   // SAVE CLINICAL RECORD
+  // At least one field is needed for an individual record.
   // =====================================================
 
   const saveClinicalRecord = async () => {
@@ -435,7 +475,7 @@ function DoctorConsultation() {
       const payload = buildRecordPayload();
 
       if (Object.keys(payload).length === 0) {
-        setError("Enter at least one clinical record field.");
+        setError("Enter at least one clinical record field to save.");
         return;
       }
 
@@ -455,19 +495,20 @@ function DoctorConsultation() {
       );
 
       setSuccess("Clinical record saved successfully.");
-
     } catch (err) {
       setError(
-        err.response ? getErrorMessage(err) : err.message
+        err.response
+          ? getErrorMessage(err)
+          : err.message
       );
     } finally {
       setSaving(false);
     }
   };
 
-
   // =====================================================
   // COMPLETE CONSULTATION
+  // Minimum TWO fields across the whole consultation.
   // =====================================================
 
   const completeConsultation = async () => {
@@ -475,23 +516,28 @@ function DoctorConsultation() {
       setError("");
       setSuccess("");
 
-      if (!commonForm.chief_complaint.trim()) {
-        setError("Enter the chief complaint.");
-        return;
-      }
-
-      if (!commonForm.diagnosis.trim()) {
-        setError("Enter a diagnosis or clinical assessment.");
-        return;
-      }
-
       const pendingRecord = buildRecordPayload();
 
-      if (
-        records.length === 0 &&
-        Object.keys(pendingRecord).length === 0
-      ) {
-        setError("Enter clinical records before completing.");
+      const commonFieldCount = countFilledFields(commonForm);
+
+      const pendingRecordCount = countFilledFields(pendingRecord);
+
+      const savedRecordCount = records.reduce(
+        (total, record) =>
+          total +
+          countFilledFields(record, RECORD_METADATA_KEYS),
+        0
+      );
+
+      const totalFilledFields =
+        commonFieldCount +
+        pendingRecordCount +
+        savedRecordCount;
+
+      if (totalFilledFields < 2) {
+        setError(
+          `Please fill at least two fields to complete this consultation. Currently filled: ${totalFilledFields}/2. You can choose any two fields.`
+        );
         return;
       }
 
@@ -503,11 +549,13 @@ function DoctorConsultation() {
 
       setSaving(true);
 
+      // Save common details, even when some fields are empty.
       await api.patch(
         `/consultations/${consultation.consultation_id}`,
         buildCommonPayload()
       );
 
+      // Save any unsaved department-specific clinical details.
       if (Object.keys(pendingRecord).length > 0) {
         await api.post(
           `/consultations/${consultation.consultation_id}/records`,
@@ -525,6 +573,7 @@ function DoctorConsultation() {
         );
       }
 
+      // Complete consultation.
       await api.patch(
         `/consultations/${consultation.consultation_id}/complete`
       );
@@ -535,16 +584,16 @@ function DoctorConsultation() {
       }));
 
       setSuccess("Consultation completed successfully.");
-
     } catch (err) {
       setError(
-        err.response ? getErrorMessage(err) : err.message
+        err.response
+          ? getErrorMessage(err)
+          : err.message
       );
     } finally {
       setSaving(false);
     }
   };
-
 
   // =====================================================
   // RENDER INPUT FIELD
@@ -607,7 +656,6 @@ function DoctorConsultation() {
     </div>
   );
 
-
   // =====================================================
   // RENDER SAVED RECORD
   // =====================================================
@@ -617,9 +665,7 @@ function DoctorConsultation() {
       className="consultation-patient-card"
       key={record.record_id}
     >
-      <h4>
-        Record #{record.record_id}
-      </h4>
+      <h4>Record #{record.record_id}</h4>
 
       <p>{formatDate(record.recorded_at)}</p>
 
@@ -627,11 +673,7 @@ function DoctorConsultation() {
         {Object.entries(record)
           .filter(
             ([key, value]) =>
-              ![
-                "record_id",
-                "consultation_id",
-                "recorded_at",
-              ].includes(key) &&
+              !RECORD_METADATA_KEYS.includes(key) &&
               value !== null &&
               value !== ""
           )
@@ -647,7 +689,6 @@ function DoctorConsultation() {
       </div>
     </div>
   );
-
 
   // =====================================================
   // LOADING AND ERROR
@@ -683,7 +724,6 @@ function DoctorConsultation() {
     );
   }
 
-
   // =====================================================
   // MAIN UI
   // =====================================================
@@ -707,7 +747,6 @@ function DoctorConsultation() {
         </button>
       </div>
 
-
       {/* Patient Information */}
 
       <section className="consultation-patient-card">
@@ -716,20 +755,15 @@ function DoctorConsultation() {
         <p>Patient ID: #{patientId}</p>
 
         <p>
-          Consultation ID: #
-          {consultation.consultation_id}
+          Consultation ID: #{consultation.consultation_id}
         </p>
 
         <p>
-          Consultation Type:{" "}
-          {consultation.consultation_type}
+          Consultation Type: {consultation.consultation_type}
         </p>
 
-        <p>
-          Status: {consultation.status}
-        </p>
+        <p>Status: {consultation.status}</p>
       </section>
-
 
       {error && (
         <div className="consultation-error" role="alert">
@@ -742,7 +776,6 @@ function DoctorConsultation() {
           {success}
         </div>
       )}
-
 
       {/* Previous Consultation History */}
 
@@ -793,7 +826,6 @@ function DoctorConsultation() {
         )}
       </section>
 
-
       {/* Common Consultation Details */}
 
       <section className="consultation-section">
@@ -821,7 +853,6 @@ function DoctorConsultation() {
           </div>
         )}
       </section>
-
 
       {/* Department Specific Clinical Records */}
 
@@ -870,7 +901,6 @@ function DoctorConsultation() {
         </section>
       )}
 
-
       {/* Saved Clinical Records */}
 
       <section className="consultation-section">
@@ -882,7 +912,6 @@ function DoctorConsultation() {
           records.map(renderSavedRecord)
         )}
       </section>
-
 
       {/* Complete Consultation */}
 
@@ -901,9 +930,7 @@ function DoctorConsultation() {
             disabled={saving}
             onClick={completeConsultation}
           >
-            {saving
-              ? "Saving..."
-              : "Complete Consultation"}
+            {saving ? "Saving..." : "Complete Consultation"}
           </button>
         )}
       </div>
