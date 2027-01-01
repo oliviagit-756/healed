@@ -1,122 +1,257 @@
-// Natural speech output for the voice assistant.
-// synthesize(text, signal) must resolve to an audio Blob from your server.
 
+// Approved non-sensitive phrases.
+// Must match the backend SAFE_PHRASES allowlist.
+const SAFE_PHRASES = new Set([
+    "Hello! How can I help you today?",
+    "How can I help you today?",
+    "Could you say that again?",
+    "Please say or type a message.",
+    "Sorry, something went wrong. Please try again.",
+    "Thank you.",
+    "You're welcome.",
+    "Could you please repeat that?",
+]);
+
+// Convert display text into natural spoken text.
 export function forSpeech(text = "") {
-  const days = {
-    Mon: "Monday", Tue: "Tuesday", Wed: "Wednesday", Thu: "Thursday",
-    Fri: "Friday", Sat: "Saturday", Sun: "Sunday",
-  };
+    const days = {
+        Mon: "Monday",
+        Tue: "Tuesday",
+        Wed: "Wednesday",
+        Thu: "Thursday",
+        Fri: "Friday",
+        Sat: "Saturday",
+        Sun: "Sunday",
+    };
 
-  return text
-    // Markdown and list markers sound robotic when spoken.
-    .replace(/\[([^\]]+)\]\([^)]+\)/g, "$1")
-    .replace(/^\s*(#{1,6}|[-*•]|\d+\.)\s+(.*?)([.!?:,]?)\s*$/gm,
-      (_, marker, body, end) => `${body}${end || "."}`)
-    .replace(/[*_`]/g, "")
-    // Only expand days before a date or comma, so "I sat down" is left alone.
-    .replace(/\b(Mon|Tue|Wed|Thu|Fri|Sat|Sun)\b\.?(?=,|\s+\d)/g, (_, d) => days[d])
-    .replace(/\bSpO2\b/gi, "oxygen level")
-    .replace(/\bBP\b/g, "blood pressure")
-    .replace(/\bHR\b/g, "heart rate")
-    .replace(/\bRR\b/g, "breathing rate")
-    .replace(/(\d+)\/(\d+)\s*mmHg/gi, "$1 over $2")
-    .replace(/\bmmHg\b/gi, "millimeters of mercury")
-    .replace(/\bbpm\b/gi, "beats per minute")
-    .replace(/\bDr\./g, "Doctor");
+    return text
+        .replace(/\[([^\]]+)\]\([^)]+\)/g, "$1")
+        .replace(
+            /^\s*(#{1,6}|[-*•]|\d+\.)\s+(.*?)([.!?:,]?)\s*$/gm,
+            (_, marker, body, end) => `${body}${end || "."}`
+        )
+        .replace(/[*_`]/g, "")
+        .replace(
+            /\b(Mon|Tue|Wed|Thu|Fri|Sat|Sun)\b\.?(?=,|\s+\d)/g,
+            (_, day) => days[day]
+        )
+        .replace(/\bSpO2\b/gi, "oxygen level")
+        .replace(/\bBP\b/g, "blood pressure")
+        .replace(/\bHR\b/g, "heart rate")
+        .replace(/\bRR\b/g, "breathing rate")
+        .replace(
+            /(\d+)\/(\d+)\s*mmHg/gi,
+            "$1 over $2"
+        )
+        .replace(/\bmmHg\b/gi, "millimeters of mercury")
+        .replace(/\bbpm\b/gi, "beats per minute")
+        .replace(/\bDr\./g, "Doctor")
+        .trim();
 }
 
-// Group sentences so the voice keeps its flow instead of restarting each time.
-function chunks(text, max = 220) {
-  const parts = text
-    .split(/(?<!\b(?:Dr|Mr|Mrs|Ms)\.)(?<=[.!?।])\s+|\n+/)
-    .filter((p) => p.trim());
-
-  const out = [];
-  for (const part of parts) {
-    const last = out[out.length - 1];
-    // Keep the first chunk as one sentence so speech starts quickly.
-    if (out.length > 1 && last.length + part.length < max) {
-      out[out.length - 1] = `${last} ${part}`;
-    } else {
-      out.push(part);
-    }
-  }
-  return out;
-}
-
+// Play ElevenLabs MP3 audio.
 function playBlob(blob, signal) {
-  return new Promise((resolve, reject) => {
-    if (signal.aborted) return resolve();
+    return new Promise((resolve, reject) => {
+        if (signal.aborted) {
+            resolve();
+            return;
+        }
 
-    const url = URL.createObjectURL(blob);
-    const audio = new Audio(url);
+        const url = URL.createObjectURL(blob);
+        const audio = new Audio(url);
 
-    const done = (err) => {
-      signal.removeEventListener("abort", stop);
-      URL.revokeObjectURL(url);
-      err ? reject(err) : resolve();
-    };
-    const stop = () => {
-      audio.pause();
-      done();
-    };
+        let finished = false;
 
-    signal.addEventListener("abort", stop, { once: true });
-    audio.onended = () => done();
-    audio.onerror = () => done(new Error("Audio playback failed"));
-    audio.play().catch((err) => done(signal.aborted ? null : err));
-  });
+        function done(error) {
+            if (finished) return;
+            finished = true;
+
+            signal.removeEventListener("abort", stop);
+
+            audio.onended = null;
+            audio.onerror = null;
+
+            audio.pause();
+            audio.removeAttribute("src");
+
+            URL.revokeObjectURL(url);
+
+            if (error) reject(error);
+            else resolve();
+        }
+
+        function stop() {
+            done();
+        }
+
+        signal.addEventListener(
+            "abort",
+            stop,
+            { once: true }
+        );
+
+        audio.onended = () => done();
+
+        audio.onerror = () =>
+            done(new Error("Audio playback failed"));
+
+        audio.play().catch(error =>
+            done(signal.aborted ? null : error)
+        );
+    });
 }
 
-// Private replies stay on the device: local browser voices only.
-function sayLocally(text, signal) {
-  const voices = speechSynthesis
-    .getVoices()
-    .filter((v) => v.localService && v.lang.toLowerCase().startsWith("en"));
-  const voice =
-    voices.find((v) => /natural|premium|enhanced/i.test(v.name)) ||
-    voices.find((v) => /en[-_]IN/i.test(v.lang)) ||
-    voices[0];
+// Select an on-device English voice.
+function pickLocalVoice() {
+    if (!("speechSynthesis" in window)) return null;
 
-  // Without this, the browser may fall back to an online voice.
-  if (!voice) throw new Error("No on-device voice for a private reply");
+    const voices = speechSynthesis
+        .getVoices()
+        .filter(
+            voice =>
+                voice.localService &&
+                voice.lang.toLowerCase().startsWith("en")
+        );
 
-  return new Promise((resolve) => {
-    if (signal.aborted) return resolve();
-    const u = new SpeechSynthesisUtterance(text);
-    u.voice = voice;
-    u.lang = voice.lang;
-    u.rate = 1;
-    u.pitch = 1; // Raised pitch tends to sound artificial.
-    u.onend = u.onerror = () => resolve();
-    signal.addEventListener("abort", () => resolve(), { once: true });
-    speechSynthesis.speak(u);
-  });
-}
+    function score(voice) {
+        let points = 0;
 
-export async function speakNaturally(text, { isPrivate, signal, synthesize }) {
-  const parts = chunks(forSpeech(text));
+        if (/natural|premium|enhanced/i.test(voice.name))
+            points += 5;
 
-  if (isPrivate || !synthesize) {
-    for (const part of parts) {
-      if (signal.aborted) return;
-      await sayLocally(part, signal);
+        if (/en[-_]IN/i.test(voice.lang))
+            points += 4;
+
+        if (
+            /female|zira|heera|raveena|samantha|susan|hazel|aria|jenny/i
+                .test(voice.name)
+        ) {
+            points += 3;
+        }
+
+        return points;
     }
-    return;
-  }
 
-  const fetchAudio = (part) => {
-    const p = synthesize(part, signal);
-    p.catch(() => {}); // Handled when awaited.
-    return p;
-  };
+    return voices.sort(
+        (a, b) => score(b) - score(a)
+    )[0] || null;
+}
 
-  let next = parts.length ? fetchAudio(parts[0]) : null;
+// Speak locally without sending patient data
+// to an external TTS provider.
+function sayLocally(text, signal) {
+    return new Promise((resolve, reject) => {
+        if (signal.aborted) {
+            resolve();
+            return;
+        }
 
-  for (let i = 0; i < parts.length && !signal.aborted; i++) {
-    const blob = await next;
-    // Fetch the following chunk while this one plays, to avoid gaps.
-    next = i + 1 < parts.length ? fetchAudio(parts[i + 1]) : null;
-    await playBlob(blob, signal);
-  }
+        const voice = pickLocalVoice();
+
+        if (!voice) {
+            reject(
+                new Error(
+                    "No on-device voice available. Please read the response on screen."
+                )
+            );
+            return;
+        }
+
+        const utterance =
+            new SpeechSynthesisUtterance(text);
+
+        utterance.voice = voice;
+        utterance.lang = voice.lang;
+        utterance.rate = 0.95;
+        utterance.pitch = 1;
+
+        let finished = false;
+
+        function done(error) {
+            if (finished) return;
+            finished = true;
+
+            signal.removeEventListener("abort", stop);
+
+            utterance.onend = null;
+            utterance.onerror = null;
+
+            if (error) reject(error);
+            else resolve();
+        }
+
+        function stop() {
+            done();
+            speechSynthesis.cancel();
+        }
+
+        signal.addEventListener(
+            "abort",
+            stop,
+            { once: true }
+        );
+
+        utterance.onend = () => done();
+
+        utterance.onerror = event =>
+            done(
+                signal.aborted
+                    ? null
+                    : new Error(
+                        `Local speech failed: ${event.error}`
+                    )
+            );
+
+        speechSynthesis.speak(utterance);
+    });
+}
+
+// Main speech controller.
+export async function speakNaturally(
+    text,
+    { isPrivate, signal, synthesize }
+) {
+    const spokenText = forSpeech(text);
+
+    if (!spokenText || signal.aborted) return;
+
+    // Default to local speech unless the reply
+    // is explicitly non-private and approved.
+    const useElevenLabs =
+        isPrivate === false &&
+        typeof synthesize === "function" &&
+        SAFE_PHRASES.has(spokenText);
+
+    if (useElevenLabs) {
+        try {
+            const blob = await synthesize(
+                spokenText,
+                signal
+            );
+
+            if (signal.aborted) return;
+
+            await playBlob(blob, signal);
+
+            return;
+        } catch (error) {
+            if (signal.aborted) return;
+
+            // Quota, timeout or service failure:
+            // fall back to local speech.
+            console.warn(
+                "ElevenLabs unavailable. Using local speech."
+            );
+        }
+    }
+
+    const parts = spokenText
+        .split(/(?<=[.!?])\s+|\n+/)
+        .filter(part => part.trim());
+
+    for (const part of parts) {
+        if (signal.aborted) return;
+
+        await sayLocally(part, signal);
+    }
 }
