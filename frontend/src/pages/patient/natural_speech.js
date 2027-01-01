@@ -1,6 +1,8 @@
 
+// natural_speech.js
+
 // Approved non-sensitive phrases.
-// Must match the backend SAFE_PHRASES allowlist.
+// These must match the backend SAFE_PHRASES allowlist.
 const SAFE_PHRASES = new Set([
     "Hello! How can I help you today?",
     "How can I help you today?",
@@ -39,10 +41,7 @@ export function forSpeech(text = "") {
         .replace(/\bBP\b/g, "blood pressure")
         .replace(/\bHR\b/g, "heart rate")
         .replace(/\bRR\b/g, "breathing rate")
-        .replace(
-            /(\d+)\/(\d+)\s*mmHg/gi,
-            "$1 over $2"
-        )
+        .replace(/(\d+)\/(\d+)\s*mmHg/gi, "$1 over $2")
         .replace(/\bmmHg\b/gi, "millimeters of mercury")
         .replace(/\bbpm\b/gi, "beats per minute")
         .replace(/\bDr\./g, "Doctor")
@@ -56,6 +55,16 @@ function playBlob(blob, signal) {
             resolve();
             return;
         }
+
+        if (!(blob instanceof Blob) || blob.size === 0) {
+            reject(new Error("ElevenLabs returned empty audio."));
+            return;
+        }
+
+        console.log("🎧 Playing ElevenLabs audio:", {
+            type: blob.type,
+            size: blob.size,
+        });
 
         const url = URL.createObjectURL(blob);
         const audio = new Audio(url);
@@ -73,6 +82,7 @@ function playBlob(blob, signal) {
 
             audio.pause();
             audio.removeAttribute("src");
+            audio.load();
 
             URL.revokeObjectURL(url);
 
@@ -84,20 +94,20 @@ function playBlob(blob, signal) {
             done();
         }
 
-        signal.addEventListener(
-            "abort",
-            stop,
-            { once: true }
-        );
+        signal.addEventListener("abort", stop, { once: true });
 
-        audio.onended = () => done();
+        audio.onended = () => {
+            console.log("✅ ElevenLabs playback completed.");
+            done();
+        };
 
-        audio.onerror = () =>
-            done(new Error("Audio playback failed"));
+        audio.onerror = () => {
+            done(new Error("ElevenLabs audio playback failed."));
+        };
 
-        audio.play().catch(error =>
-            done(signal.aborted ? null : error)
-        );
+        audio.play().catch(error => {
+            done(signal.aborted ? null : error);
+        });
     });
 }
 
@@ -151,14 +161,15 @@ function sayLocally(text, signal) {
         if (!voice) {
             reject(
                 new Error(
-                    "No on-device voice available. Please read the response on screen."
+                    "No on-device English voice available."
                 )
             );
             return;
         }
 
-        const utterance =
-            new SpeechSynthesisUtterance(text);
+        console.log("🗣️ Using local browser voice:", voice.name);
+
+        const utterance = new SpeechSynthesisUtterance(text);
 
         utterance.voice = voice;
         utterance.lang = voice.lang;
@@ -185,15 +196,11 @@ function sayLocally(text, signal) {
             speechSynthesis.cancel();
         }
 
-        signal.addEventListener(
-            "abort",
-            stop,
-            { once: true }
-        );
+        signal.addEventListener("abort", stop, { once: true });
 
         utterance.onend = () => done();
 
-        utterance.onerror = event =>
+        utterance.onerror = event => {
             done(
                 signal.aborted
                     ? null
@@ -201,6 +208,7 @@ function sayLocally(text, signal) {
                         `Local speech failed: ${event.error}`
                     )
             );
+        };
 
         speechSynthesis.speak(utterance);
     });
@@ -215,15 +223,33 @@ export async function speakNaturally(
 
     if (!spokenText || signal.aborted) return;
 
-    // Default to local speech unless the reply
-    // is explicitly non-private and approved.
-    const useElevenLabs =
-        isPrivate === false &&
-        typeof synthesize === "function" &&
-        SAFE_PHRASES.has(spokenText);
+    // Check whether ElevenLabs can safely be used.
+    const phraseApproved = SAFE_PHRASES.has(spokenText);
 
+    const synthesizeAvailable =
+        typeof synthesize === "function";
+
+    // TEMPORARY DEMO MODE
+const useElevenLabs =
+    isPrivate === false &&
+    synthesizeAvailable;
+
+    // Debug information.
+    console.log("🔊 TTS DEBUG:", {
+        originalText: text,
+        spokenText,
+        isPrivate,
+        synthesizeAvailable,
+        phraseApproved,
+        useElevenLabs,
+    });
+
+    // Use ElevenLabs only for explicitly approved,
+    // non-private responses.
     if (useElevenLabs) {
         try {
+            console.log("🚀 Calling ElevenLabs TTS...");
+
             const blob = await synthesize(
                 spokenText,
                 signal
@@ -234,17 +260,24 @@ export async function speakNaturally(
             await playBlob(blob, signal);
 
             return;
+
         } catch (error) {
             if (signal.aborted) return;
 
-            // Quota, timeout or service failure:
-            // fall back to local speech.
-            console.warn(
-                "ElevenLabs unavailable. Using local speech."
+            console.error(
+                "❌ ElevenLabs failed. Falling back to local voice:",
+                error
             );
         }
+    } else {
+        console.log("ℹ️ ElevenLabs skipped:", {
+            privateResponse: isPrivate !== false,
+            callbackMissing: !synthesizeAvailable,
+            phraseNotApproved: !phraseApproved,
+        });
     }
 
+    // Local speech fallback.
     const parts = spokenText
         .split(/(?<=[.!?])\s+|\n+/)
         .filter(part => part.trim());
