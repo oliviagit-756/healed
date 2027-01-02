@@ -347,9 +347,3 @@ export async function speakNaturally(
         await sayLocally(chunk, signal);
     }
 }
-console.log("TTS DEBUG", {
-    demoMode: DEMO_MODE,
-    isPrivate,
-    synthesizeAvailable: typeof synthesize === "function",
-    useElevenLabs
-});
