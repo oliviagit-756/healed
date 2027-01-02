@@ -15,7 +15,8 @@ from pydantic import BaseModel, Field
 from sqlalchemy.orm import Session
 from database import get_db
 from ai.voice_agent import process_message, SESSIONS
-
+from fastapi.responses import Response
+from ai.text_to_speech import generate_speech
 
 class VoiceChatRequest(BaseModel):
     message: str = Field(min_length= 1, max_length= 2000)
@@ -34,6 +35,8 @@ ALLOWED_EXTENSIONS = (
     ".m4a", ".ogg", ".mp4", ".flac"
 )
 
+class TTSRequest(BaseModel):
+    text: str = Field(min_length=1, max_length=500)
 
 @router.post("/transcribe")
 def transcribe(
@@ -132,3 +135,32 @@ def voice_chat(
             status_code=502,
             detail="AI appointment assistant is currently unavailable."
         )
+@router.post("/tts")
+def text_to_speech(
+    request: TTSRequest,
+    current_user: dict = Depends(require_roles("patient"))
+):
+    try:
+        audio = generate_speech(request.text)
+
+        return Response(
+            content=audio,
+            media_type="audio/mpeg",
+            headers={"Cache-Control": "no-store"}
+        )
+
+    except ValueError:
+        raise HTTPException(
+            status_code=400,
+            detail="Text is not approved for external speech synthesis"
+        )
+
+    except Exception:
+        logger.warning("Text to speech service failed")
+
+        raise HTTPException(
+            status_code=502,
+            detail="Voice generation unavailable"
+        )
+
+        

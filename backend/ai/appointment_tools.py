@@ -21,7 +21,13 @@ def normalize_time(value):
             f"{seconds % 60:02d}"
         )
 
-    return str(value)
+    raw = str(value).strip()
+    for fmt in ("%H:%M:%S", "%H:%M", "%H:%M:%S.%f"):
+        try:
+            return datetime.strptime(raw, fmt).strftime("%H:%M:%S")
+        except ValueError:
+            continue
+    return raw
 
 
 def search_doctors(db: Session, specialization: str):
@@ -113,7 +119,7 @@ def get_available_slots(
             FROM appointments
             WHERE doctor_id = :doctor_id
             AND appointment_date = :schedule_date
-            AND status IN ('Pending', 'Accepted', 'Confirmed')
+            AND status IN ('Pending', 'Accepted', 'Confirmed', 'Booked', 'In Progress', 'Completed')
         """),
         {
             "doctor_id": doctor_id,

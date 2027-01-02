@@ -425,20 +425,23 @@ def start_consultation(
                     **existing
                 }
 
-            if appointment["status"] not in (
-                "Accepted", "Confirmed"
-            ):
-                raise HTTPException(
-                    409, "Appointment is not confirmed."
-                )
+            if appointment["status"] not in ("Confirmed", "Booked", "Accepted"):
+                raise HTTPException(409, "Appointment is not booked.")
 
-            if str(appointment["appointment_date"]) != (
-                now_ist().date().isoformat()
-            ):
-                raise HTTPException(
-                    409,
-                    "Consultation must start on the appointment date."
+            try:
+                scheduled_at = datetime.fromisoformat(
+                    f"{appointment['appointment_date']}T{appointment['appointment_time']}"
                 )
+                if scheduled_at.tzinfo is not None:
+                    scheduled_at = scheduled_at.astimezone(IST).replace(tzinfo=None)
+            except (ValueError, TypeError):
+                raise HTTPException(409, "Invalid appointment date or time.")
+
+            current_time = now_ist()
+            if scheduled_at.date() != current_time.date():
+                raise HTTPException(409, "Consultation must start on the appointment date.")
+            if current_time < scheduled_at:
+                raise HTTPException(409, "The scheduled appointment time has not arrived.")
 
             params["consultation_type"] = "Appointment"
 

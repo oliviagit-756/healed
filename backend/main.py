@@ -9,7 +9,11 @@ from fastapi.middleware.cors import CORSMiddleware
 from sqlalchemy.orm import Session
 from sqlalchemy import text
 from pydantic import BaseModel, Field, ConfigDict
-from datetime import datetime, timedelta
+from datetime import datetime, timedelta, timezone
+
+def appointment_now():
+    return datetime.now(timezone(timedelta(hours=5, minutes=30))).replace(tzinfo=None)
+
 from typing import Optional
 from auth_routes import router as auth_router
 from database import engine, get_db
@@ -281,7 +285,7 @@ def validate_appointment_slot(
             detail="Invalid date or time format."
         )
 
-    if selected <= datetime.now():
+    if selected <= appointment_now():
 
         raise HTTPException(
             status_code=400,
@@ -353,7 +357,7 @@ def validate_appointment_slot(
             WHERE doctor_id = :doctor_id
             AND appointment_date = :appointment_date
             AND appointment_time = :appointment_time
-            AND status IN ('Pending', 'Accepted', 'Confirmed')
+            AND status IN ('Pending', 'Accepted', 'Confirmed', 'In Progress', 'Completed')
             AND (
                 :exclude_id IS NULL
                 OR appointment_id != :exclude_id
@@ -404,10 +408,10 @@ def notify_doctor(
     )
 
 
+
 def save_appointment(db, patient_id, appointment):
 
     try:
-
         # Check patient exists
         patient = db.execute(
             text("""
@@ -419,7 +423,6 @@ def save_appointment(db, patient_id, appointment):
         ).first()
 
         if not patient:
-
             raise HTTPException(
                 status_code=404,
                 detail="Patient not found."
@@ -428,6 +431,31 @@ def save_appointment(db, patient_id, appointment):
         # Lock doctor to serialize appointment bookings
         lock_doctor(db, appointment.doctor_id)
 
+        # Get doctor's current department/specialization
+        doctor = db.execute(
+            text("""
+                SELECT doctor_id, specialization
+                FROM doctors
+                WHERE doctor_id = :doctor_id
+            """),
+            {"doctor_id": appointment.doctor_id}
+        ).mappings().first()
+
+        if not doctor:
+            raise HTTPException(
+                status_code=404,
+                detail="Doctor not found."
+            )
+
+        department = (doctor["specialization"] or "").strip()
+
+        if not department:
+            raise HTTPException(
+                status_code=400,
+                detail="Doctor department is not configured."
+            )
+
+        # Validate appointment slot
         validate_appointment_slot(
             db,
             appointment.doctor_id,
@@ -435,7 +463,7 @@ def save_appointment(db, patient_id, appointment):
             appointment.appointment_time
         )
 
-        # Create appointment
+        # Create appointment with doctor's department
         result = db.execute(
             text("""
                 INSERT INTO appointments (
@@ -447,6 +475,7 @@ def save_appointment(db, patient_id, appointment):
                     booking_date,
                     reason,
                     status,
+                    department,
                     updated_at
                 )
                 VALUES (
@@ -457,7 +486,8 @@ def save_appointment(db, patient_id, appointment):
                     :appointment_type,
                     NOW(),
                     :reason,
-                    'Pending',
+                    'Confirmed',
+                    :department,
                     NOW()
                 )
             """),
@@ -467,7 +497,8 @@ def save_appointment(db, patient_id, appointment):
                 "appointment_date": appointment.appointment_date,
                 "appointment_time": appointment.appointment_time,
                 "appointment_type": appointment.appointment_type,
-                "reason": appointment.reason
+                "reason": appointment.reason,
+                "department": department
             }
         )
 
@@ -478,7 +509,7 @@ def save_appointment(db, patient_id, appointment):
             db,
             appointment.doctor_id,
             appointment_id,
-            f"New appointment request received for "
+            f"New appointment booked for "
             f"{appointment.appointment_date} at "
             f"{appointment.appointment_time}."
         )
@@ -492,11 +523,9 @@ def save_appointment(db, patient_id, appointment):
         }
 
     except Exception as e:
-
         handle_db_error(
             db, e, "Unable to book appointment."
         )
-
 
 # =====================================================
 # SYSTEM APIs
@@ -709,7 +738,7 @@ def get_available_slots(
             FROM appointments
             WHERE doctor_id = :doctor_id
             AND appointment_date = :schedule_date
-            AND status IN ('Pending', 'Accepted', 'Confirmed')
+            AND status IN ('Pending', 'Accepted', 'Confirmed', 'In Progress', 'Completed')
         """,
         {
             "doctor_id": doctor_id,
@@ -723,7 +752,7 @@ def get_available_slots(
     }
 
     available_slots = []
-    now = datetime.now()
+    now = appointment_now()
 
     for schedule in schedules:
 
@@ -793,75 +822,7 @@ def update_appointment_status(
     current_user: dict = Depends(require_roles("doctor")),
     db: Session = Depends(get_db)
 ):
-
-    if update.status not in ["Accepted", "Rejected"]:
-
-        raise HTTPException(
-            status_code=400,
-            detail="Invalid appointment status."
-        )
-
-    try:
-
-        appointment = db.execute(
-            text("""
-                SELECT status, doctor_id
-                FROM appointments
-                WHERE appointment_id = :appointment_id
-                AND doctor_id = :doctor_id
-                FOR UPDATE
-            """),
-            {
-                "appointment_id": appointment_id,
-                "doctor_id": current_user["doctor_id"]
-            }
-        ).mappings().first()
-
-        if not appointment:
-
-            raise HTTPException(
-                status_code=404,
-                detail="Appointment not found."
-            )
-
-        if appointment["status"] != "Pending":
-
-            raise HTTPException(
-                status_code=409,
-                detail="Only pending appointments can be updated."
-            )
-
-        db.execute(
-            text("""
-                UPDATE appointments
-                SET status = :status,
-                    updated_at = NOW()
-                WHERE appointment_id = :appointment_id
-                AND doctor_id = :doctor_id
-                AND status = 'Pending'
-            """),
-            {
-                "status": update.status,
-                "appointment_id": appointment_id,
-                "doctor_id": current_user["doctor_id"]
-            }
-        )
-
-        db.commit()
-
-        return {
-            "message": (
-                f"Appointment {update.status.lower()} successfully"
-            ),
-            "appointment_id": appointment_id,
-            "status": update.status
-        }
-
-    except Exception as e:
-
-        handle_db_error(
-            db, e, "Unable to update appointment."
-        )
+    raise HTTPException(409, "Appointments are automatically confirmed. Use the consultation workflow instead.")
 
 
 # =====================================================
@@ -1238,7 +1199,7 @@ def create_recurring_schedule(
         )
 
     # Validate date range
-    if start_date < datetime.now().date():
+    if start_date < appointment_now().date():
         raise HTTPException(
             status_code=400,
             detail="Start date cannot be in the past."
@@ -2184,7 +2145,7 @@ def reschedule_patient_appointment(
             "%Y-%m-%d %H:%M:%S"
         )
 
-        if old_datetime <= datetime.now():
+        if old_datetime <= appointment_now():
 
             raise HTTPException(
                 status_code=400,
@@ -2206,7 +2167,7 @@ def reschedule_patient_appointment(
                 UPDATE appointments
                 SET appointment_date = :appointment_date,
                     appointment_time = :appointment_time,
-                    status = 'Pending',
+                    status = 'Confirmed',
                     updated_at = NOW()
                 WHERE appointment_id = :appointment_id
                 AND patient_id = :patient_id
@@ -2234,7 +2195,7 @@ def reschedule_patient_appointment(
         return {
             "message": "Appointment rescheduled successfully!",
             "appointment_id": appointment_id,
-            "status": "Pending"
+            "status": "Confirmed"
         }
 
     except Exception as e:
@@ -2297,7 +2258,7 @@ def cancel_patient_appointment(
             "%Y-%m-%d %H:%M:%S"
         )
 
-        if appointment_datetime <= datetime.now():
+        if appointment_datetime <= appointment_now():
 
             raise HTTPException(
                 status_code=400,
