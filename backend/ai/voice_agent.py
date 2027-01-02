@@ -1,4 +1,5 @@
-"""Healed AI agent: the LLM picks tools, the code enforces safety and privacy."""
+
+"""Healed AI agent: LLM tool selection with backend-controlled booking."""
 
 import json
 import logging
@@ -8,95 +9,293 @@ from zoneinfo import ZoneInfo
 
 from fastapi import HTTPException
 from langchain_core.messages import (
-    AIMessage, HumanMessage, SystemMessage, ToolMessage
+    AIMessage,
+    HumanMessage,
+    SystemMessage,
+    ToolMessage
 )
 from sqlalchemy import text
 
 from ai.llm import get_llm
 from ai.appointment_tools import (
-    get_available_dates, get_available_slots, book_appointment, normalize_time
+    get_available_dates,
+    get_available_slots,
+    book_appointment,
+    normalize_time
 )
 
+
 logger = logging.getLogger(__name__)
+
 IST = ZoneInfo("Asia/Kolkata")
 
-# In-process memory: lost on restart and not shared between workers.
 SESSIONS = {}
 KEEP_TURNS = 8
 
+
+# =========================================================
+# EMERGENCY HANDLING
+# =========================================================
+
 RED_FLAGS = re.compile(
-    r"chest (pain|ache|aching|tight|pressure)|pain in (my )?chest|chest is (hurting|aching|paining)|"
-    r"heart (is )?(pain|ache|aching|hurt)|can'?t breathe|difficulty (in )?breathing|"
-    r"short(ness)? of breath|unconscious|fainted|stroke|face is drooping|"
-    r"slurred speech|severe bleeding|suicid|kill myself",
-    re.IGNORECASE,
+    r"chest (pain|ache|aching|tight|pressure)|"
+    r"pain in (my )?chest|"
+    r"chest is (hurting|aching|paining)|"
+    r"heart (is )?(pain|ache|aching|hurt)|"
+    r"can'?t breathe|"
+    r"difficulty (in )?breathing|"
+    r"short(ness)? of breath|"
+    r"unconscious|fainted|stroke|"
+    r"face is drooping|slurred speech|"
+    r"severe bleeding|suicid|kill myself",
+    re.IGNORECASE
 )
 
 EMERGENCY_NOTE = (
-    "This could be an emergency. Please call 108 or 112 now, or get someone "
-    "to take you to the nearest emergency department. Don't drive yourself "
-    "and don't wait for an appointment."
+    "This could be an emergency. Please call 108 or 112 now, "
+    "or get someone to take you to the nearest emergency "
+    "department. Don't drive yourself and don't wait "
+    "for an appointment."
 )
 
 
+# =========================================================
+# TOOL SCHEMA
+# =========================================================
+
 def tool(name, description, **params):
-    """Build a tool schema. A parameter whose name ends in '_opt' is optional."""
-    props, required = {}, []
+
+    props = {}
+    required = []
+
     for key, kind in params.items():
+
         clean = key.removesuffix("_opt")
+
         props[clean] = {"type": kind}
+
         if clean == key:
             required.append(clean)
-    return {"type": "function", "function": {
-        "name": name, "description": description,
-        "parameters": {"type": "object", "properties": props, "required": required},
-    }}
+
+    return {
+        "type": "function",
+        "function": {
+            "name": name,
+            "description": description,
+            "parameters": {
+                "type": "object",
+                "properties": props,
+                "required": required
+            }
+        }
+    }
 
 
 TOOLS = [
-    tool("find_doctors",
-         "Find doctors by specialization or name, with their next free dates and times.",
-         specialization_opt="string", name_opt="string"),
-    tool("get_slots", "Free times for one doctor on one date (YYYY-MM-DD).",
-         doctor_id="integer", date="string"),
-    tool("prepare_booking",
-         "Show the patient a booking summary to approve. Does NOT book. "
-         "Time is HH:MM:SS. appointment_type: General Consultation, Follow-up or Emergency.",
-         doctor_id="integer", date="string", time="string",
-         appointment_type="string", reason="string"),
-    tool("confirm_booking",
-         "Submit the summary just shown. Call ONLY if the latest message clearly "
-         "agrees with no changes. If anything changed, call prepare_booking again."),
-    tool("show_my_appointments", "Show the patient their appointments.",
-         upcoming_only="boolean"),
-    tool("show_my_health_readings", "Show the patient their latest health readings.",
-         count="integer"),
-    tool("show_my_profile", "Show the patient's profile and assigned doctor."),
+
+    tool(
+        "find_doctors",
+        "Find doctors by specialization or name, "
+        "including their next available dates and times.",
+        specialization_opt="string",
+        name_opt="string"
+    ),
+
+    tool(
+        "get_slots",
+        "Get available appointment times for a doctor "
+        "on a specific date in YYYY-MM-DD format.",
+        doctor_id="integer",
+        date="string"
+    ),
+
+    tool(
+        "prepare_booking",
+        "Prepare a booking summary for patient confirmation. "
+        "This does not book the appointment. "
+        "Time must be HH:MM:SS. "
+        "Appointment type must be General Consultation, "
+        "Follow-up or Emergency.",
+        doctor_id="integer",
+        date="string",
+        time="string",
+        appointment_type="string",
+        reason="string"
+    ),
+
+    tool(
+        "show_my_appointments",
+        "Show the patient's own appointments.",
+        upcoming_only="boolean"
+    ),
+
+    tool(
+        "show_my_health_readings",
+        "Show the patient's latest health readings.",
+        count="integer"
+    ),
+
+    tool(
+        "show_my_profile",
+        "Show the patient's profile and assigned doctor."
+    )
 ]
 
 
+# =========================================================
+# HELPER FUNCTIONS
+# =========================================================
+
 def nice_date(value):
+
     try:
-        return datetime.strptime(str(value), "%Y-%m-%d").strftime("%a, %d %b %Y")
+        return datetime.strptime(
+            str(value),
+            "%Y-%m-%d"
+        ).strftime("%a, %d %b %Y")
+
     except ValueError:
         return str(value)
 
 
 def nice_time(value):
+
     value = normalize_time(value)
+
     try:
-        return datetime.strptime(value[:5], "%H:%M").strftime("%I:%M %p").lstrip("0")
+        return datetime.strptime(
+            value[:5],
+            "%H:%M"
+        ).strftime("%I:%M %p").lstrip("0")
+
     except ValueError:
         return value
 
 
 def query(db, sql, **params):
-    return [dict(r) for r in db.execute(text(sql), params).mappings().all()]
+
+    return [
+        dict(row)
+        for row in db.execute(
+            text(sql),
+            params
+        ).mappings().all()
+    ]
 
 
-# ---------- Patient records: fixed SQL, shown directly, never sent to the LLM ----------
+def normalize_message(message):
 
-def show_my_appointments(db, patient_id, upcoming_only=True):
+    normalized = message.lower().strip()
+
+    normalized = re.sub(
+        r"[^\w\s]",
+        " ",
+        normalized
+    )
+
+    normalized = re.sub(
+        r"\s+",
+        " ",
+        normalized
+    ).strip()
+
+    return normalized
+
+
+# =========================================================
+# BOOKING CONFIRMATION DETECTION
+# =========================================================
+
+def is_booking_confirmation(message):
+
+    normalized = normalize_message(message)
+
+    confirmations = {
+
+        "yes",
+        "yeah",
+        "yep",
+        "okay",
+        "ok",
+        "sure",
+        "alright",
+        "correct",
+        "yes please",
+        "yeah please",
+        "yes book it",
+        "yes go ahead",
+        "yes confirm",
+        "yes confirm it",
+        "yes confirm my appointment",
+        "yes book the appointment",
+        "yes book my appointment",
+        "yes please book it",
+        "yes please book the appointment",
+        "yes please confirm",
+        "confirm",
+        "confirm it",
+        "confirm booking",
+        "confirm my appointment",
+        "confirm the appointment",
+        "book it",
+        "book the appointment",
+        "book my appointment",
+        "go ahead",
+        "go ahead and book it",
+        "please book it",
+        "please book the appointment",
+        "please book my appointment",
+        "please confirm my appointment",
+        "okay book it",
+        "ok book it",
+        "okay confirm",
+        "okay confirm my appointment",
+        "okay book the appointment",
+        "sure book it",
+        "sure go ahead",
+        "that is correct",
+        "that s correct",
+        "everything is correct",
+        "yes that is correct",
+        "yes that s correct",
+        "yes everything is correct",
+        "yes go ahead and book it"
+    }
+
+    return normalized in confirmations
+
+
+def is_booking_rejection(message):
+
+    normalized = normalize_message(message)
+
+    return normalized in {
+
+        "no",
+        "no thanks",
+        "no thank you",
+        "cancel",
+        "cancel booking",
+        "cancel the booking",
+        "don t book",
+        "don t book it",
+        "do not book",
+        "do not book it",
+        "stop",
+        "not now",
+        "never mind"
+    }
+
+
+# =========================================================
+# PATIENT APPOINTMENTS
+# =========================================================
+
+def show_my_appointments(
+    db,
+    patient_id,
+    upcoming_only=True
+):
 
     now = datetime.now(IST)
 
@@ -109,12 +308,12 @@ def show_my_appointments(db, patient_id, upcoming_only=True):
             )
         )
         AND LOWER(TRIM(COALESCE(a.status, '')))
-            NOT IN (
-                'cancelled',
-                'canceled',
-                'rejected',
-                'completed'
-            )
+        NOT IN (
+            'cancelled',
+            'canceled',
+            'rejected',
+            'completed'
+        )
     """ if upcoming_only else ""
 
     order = "ASC" if upcoming_only else "DESC"
@@ -144,6 +343,7 @@ def show_my_appointments(db, patient_id, upcoming_only=True):
     )
 
     if not rows:
+
         return (
             "You have no upcoming appointments."
             if upcoming_only
@@ -161,9 +361,15 @@ def show_my_appointments(db, patient_id, upcoming_only=True):
     for index, row in enumerate(rows, start=1):
 
         doctor = row["full_name"] or "Unknown doctor"
-        specialization = row["specialization"] or "Not specified"
+
+        specialization = (
+            row["specialization"] or "Not specified"
+        )
+
         date = nice_date(row["appointment_date"])
+
         time = nice_time(row["appointment_time"])
+
         status = row["status"] or "Not specified"
 
         lines.append(
@@ -176,215 +382,737 @@ def show_my_appointments(db, patient_id, upcoming_only=True):
     return "\n".join(lines)
 
 
-def show_my_health_readings(db, patient_id, count=1):
-    rows = query(db, """
-        SELECT systolic_bp, diastolic_bp, heart_rate, spo2, blood_glucose, recorded_at
-        FROM health_readings WHERE patient_id = :patient_id
-        ORDER BY recorded_at DESC LIMIT :n
-    """, patient_id=patient_id, n=max(1, min(int(count or 1), 5)))
+# =========================================================
+# PATIENT HEALTH READINGS
+# =========================================================
+
+def show_my_health_readings(
+    db,
+    patient_id,
+    count=1
+):
+
+    rows = query(
+        db,
+        """
+        SELECT
+            systolic_bp,
+            diastolic_bp,
+            heart_rate,
+            spo2,
+            blood_glucose,
+            recorded_at
+        FROM health_readings
+        WHERE patient_id = :patient_id
+        ORDER BY recorded_at DESC
+        LIMIT :n
+        """,
+        patient_id=patient_id,
+        n=max(1, min(int(count or 1), 5))
+    )
 
     if not rows:
         return "I found no health readings for you."
+
     lines = []
-    for r in rows:
+
+    for row in rows:
+
         values = []
-        if r["systolic_bp"] is not None and r["diastolic_bp"] is not None:
-            values.append(f"blood pressure {r['systolic_bp']}/{r['diastolic_bp']} mmHg")
-        if r["heart_rate"] is not None:
-            values.append(f"heart rate {r['heart_rate']} bpm")
-        if r["spo2"] is not None:
-            values.append(f"oxygen {r['spo2']}%")
-        if r["blood_glucose"] is not None:
-            values.append(f"blood glucose {r['blood_glucose']}")
-        lines.append(f"On {r['recorded_at']}: {', '.join(values) or 'no values'}.")
+
+        if (
+            row["systolic_bp"] is not None
+            and row["diastolic_bp"] is not None
+        ):
+            values.append(
+                f"blood pressure "
+                f"{row['systolic_bp']}/"
+                f"{row['diastolic_bp']} mmHg"
+            )
+
+        if row["heart_rate"] is not None:
+
+            values.append(
+                f"heart rate {row['heart_rate']} bpm"
+            )
+
+        if row["spo2"] is not None:
+
+            values.append(
+                f"oxygen {row['spo2']}%"
+            )
+
+        if row["blood_glucose"] is not None:
+
+            values.append(
+                f"blood glucose {row['blood_glucose']}"
+            )
+
+        lines.append(
+            f"On {row['recorded_at']}: "
+            f"{', '.join(values) or 'no values'}."
+        )
+
     return "\n".join(lines)
 
 
+# =========================================================
+# PATIENT PROFILE
+# =========================================================
+
 def show_my_profile(db, patient_id):
-    rows = query(db, """
-        SELECT p.full_name, p.age, p.blood_group, d.full_name AS doctor
-        FROM patients p LEFT JOIN doctors d ON d.doctor_id = p.doctor_id
-        WHERE p.patient_id = :patient_id LIMIT 1
-    """, patient_id=patient_id)
+
+    rows = query(
+        db,
+        """
+        SELECT
+            p.full_name,
+            p.age,
+            p.blood_group,
+            d.full_name AS doctor
+        FROM patients p
+        LEFT JOIN doctors d
+            ON d.doctor_id = p.doctor_id
+        WHERE p.patient_id = :patient_id
+        LIMIT 1
+        """,
+        patient_id=patient_id
+    )
+
     if not rows:
         return "I couldn't find your profile."
-    r = rows[0]
-    return (f"Name: {r['full_name']}. Age: {r['age']}. Blood group: {r['blood_group']}. "
-            f"Assigned doctor: {r['doctor'] or 'none yet'}.")
+
+    row = rows[0]
+
+    return (
+        f"Name: {row['full_name']}. "
+        f"Age: {row['age']}. "
+        f"Blood group: {row['blood_group']}. "
+        f"Assigned doctor: {row['doctor'] or 'none yet'}."
+    )
 
 
 PRIVATE_TOOLS = {
+
     "show_my_appointments": show_my_appointments,
+
     "show_my_health_readings": show_my_health_readings,
-    "show_my_profile": show_my_profile,
+
+    "show_my_profile": show_my_profile
 }
 
 
-# ---------- Doctors and booking ----------
+# =========================================================
+# FIND DOCTORS
+# =========================================================
 
-def find_doctors(db, specialization="", name=""):
-    name = re.sub(r"^(dr\.?|doctor)\s+", "", (name or "").strip(), flags=re.I)
-    doctors = query(db, """
-        SELECT doctor_id, full_name, specialization FROM doctors
-        WHERE LOWER(specialization) LIKE LOWER(:s) AND LOWER(full_name) LIKE LOWER(:n)
-        ORDER BY full_name LIMIT 5
-    """, s=f"%{(specialization or '').strip()}%", n=f"%{name}%")
-    for d in doctors:
-        dates = get_available_dates(db, d["doctor_id"], days_ahead=60, limit=3)
-        d["next_free"] = [
-            {"date": x["date"], "day": nice_date(x["date"]), "times": x["available_slots"][:6]}
-            for x in dates
+def find_doctors(
+    db,
+    specialization="",
+    name=""
+):
+
+    name = re.sub(
+        r"^(dr\.?|doctor)\s+",
+        "",
+        (name or "").strip(),
+        flags=re.I
+    )
+
+    doctors = query(
+        db,
+        """
+        SELECT
+            doctor_id,
+            full_name,
+            specialization
+        FROM doctors
+        WHERE LOWER(specialization) LIKE LOWER(:s)
+        AND LOWER(full_name) LIKE LOWER(:n)
+        ORDER BY full_name
+        LIMIT 5
+        """,
+        s=f"%{(specialization or '').strip()}%",
+        n=f"%{name}%"
+    )
+
+    for doctor in doctors:
+
+        dates = get_available_dates(
+            db,
+            doctor["doctor_id"],
+            days_ahead=60,
+            limit=3
+        )
+
+        doctor["next_free"] = [
+
+            {
+                "date": item["date"],
+                "day": nice_date(item["date"]),
+                "times": item["available_slots"][:6]
+            }
+
+            for item in dates
         ]
+
     return doctors
 
 
-def prepare_booking(db, session, doctor_id, date, time, appointment_type, reason):
-    """Return (summary, error). The summary is written by code, not the LLM."""
-    doctor = query(db, "SELECT full_name FROM doctors WHERE doctor_id = :d", d=doctor_id)
+# =========================================================
+# PREPARE BOOKING
+# =========================================================
+
+def prepare_booking(
+    db,
+    session,
+    doctor_id,
+    date,
+    time,
+    appointment_type,
+    reason
+):
+
+    doctor = query(
+        db,
+        """
+        SELECT
+            full_name,
+            specialization
+        FROM doctors
+        WHERE doctor_id = :doctor_id
+        """,
+        doctor_id=doctor_id
+    )
+
     if not doctor:
-        return None, "Unknown doctor_id. Call find_doctors."
-    time = time + ":00" if len(time) == 5 else time
-    if time not in get_available_slots(db, doctor_id, date):
-        return None, "That slot is not free. Call get_slots and offer other times."
-    if appointment_type not in ("General Consultation", "Follow-up", "Emergency"):
-        return None, "Invalid appointment_type."
-    if not str(reason).strip():
-        return None, "Ask the patient for the reason for the visit."
+
+        return None, (
+            "Unknown doctor. Call find_doctors."
+        )
+
+    time = normalize_time(time)
+
+    available_slots = get_available_slots(
+        db,
+        doctor_id,
+        date
+    )
+
+    if time not in available_slots:
+
+        return None, (
+            "That slot is not available. "
+            "Call get_slots and offer another time."
+        )
+
+    allowed_types = {
+
+        "General Consultation",
+        "Follow-up",
+        "Emergency"
+    }
+
+    if appointment_type not in allowed_types:
+
+        return None, "Invalid appointment type."
+
+    if not reason or not str(reason).strip():
+
+        return None, (
+            "Ask the patient for the reason for the visit."
+        )
 
     session["pending"] = {
+
         "turn": session["turn"],
-        "doctor_id": doctor_id, "appointment_date": date, "appointment_time": time,
-        "appointment_type": appointment_type, "reason": reason,
+
+        "doctor_id": doctor_id,
+
+        "appointment_date": date,
+
+        "appointment_time": time,
+
+        "appointment_type": appointment_type,
+
+        "reason": reason.strip()
     }
-    return (
-        f"Please check this: {doctor[0]['full_name']}, {nice_date(date)} at "
-        f"{nice_time(time)}. Type: {appointment_type}. Reason: {reason}. "
+
+    summary = (
+        f"Please check this: "
+        f"{doctor[0]['full_name']}, "
+        f"{nice_date(date)} at {nice_time(time)}. "
+        f"Type: {appointment_type}. "
+        f"Reason: {reason}. "
         "Shall I book it?"
-    ), None
+    )
+
+    logger.info("Booking summary prepared successfully")
+
+    return summary, None
 
 
-def confirm_booking(db, session, patient_id):
-    """Return (reply, error). Only works on the turn right after the summary."""
+# =========================================================
+# CONFIRM AND BOOK APPOINTMENT
+# =========================================================
+
+def confirm_booking(
+    db,
+    session,
+    patient_id
+):
+
     pending = session.get("pending")
-    if not pending or session["turn"] != pending["turn"] + 1:
-        return None, "No current summary. Call prepare_booking first."
-    session.pop("pending")
-    details = {k: v for k, v in pending.items() if k != "turn"}
+
+    if not pending:
+
+        return None, (
+            "There is no pending appointment to confirm."
+        )
+
+    if session["turn"] != pending["turn"] + 1:
+
+        session.pop("pending", None)
+
+        return None, (
+            "The booking confirmation has expired. "
+            "Please review the appointment again."
+        )
+
+    details = {
+
+        key: value
+
+        for key, value in pending.items()
+
+        if key != "turn"
+    }
+
+    # Consume the confirmation before attempting the booking.
+    session.pop("pending", None)
+
     try:
-        result = book_appointment(db=db, patient_id=patient_id, confirmed=True, **details)
+
+        # Recheck availability before submitting.
+        available_slots = get_available_slots(
+            db,
+            details["doctor_id"],
+            details["appointment_date"]
+        )
+
+        if details["appointment_time"] not in available_slots:
+
+            return None, (
+                "That appointment slot is no longer available. "
+                "Please choose another time."
+            )
+
+        logger.info(
+            "Submitting explicitly confirmed appointment"
+        )
+
+        result = book_appointment(
+            db=db,
+            patient_id=patient_id,
+            confirmed=True,
+            **details
+        )
+
+        if not isinstance(result, dict):
+
+            logger.error(
+                "Unexpected booking response type: %s",
+                type(result).__name__
+            )
+
+            return None, (
+                "I couldn't verify the booking result. "
+                "Please check your appointments before trying again."
+            )
+
+        appointment_id = result.get("appointment_id")
+
+        if not appointment_id:
+
+            logger.error(
+                "Booking response has no appointment ID"
+            )
+
+            return None, (
+                "I couldn't verify your appointment ID. "
+                "Please check your appointments before trying again."
+            )
+
+        logger.info("Appointment ID returned successfully")
+
+        return (
+            "Your appointment has been successfully booked. "
+            f"Your appointment ID is {appointment_id}. "
+            f"Your appointment is on "
+            f"{nice_date(details['appointment_date'])} "
+            f"at {nice_time(details['appointment_time'])}."
+        ), None
+
     except HTTPException as exc:
+
         db.rollback()
+
+        logger.warning(
+            "Booking rejected with HTTP status %s",
+            exc.status_code
+        )
+
         return None, f"Booking failed: {exc.detail}"
+
     except Exception:
+
         db.rollback()
-        logger.exception("Booking failed")
-        return ("I couldn't verify the booking. Please check your appointments "
-                "before trying again."), None
-    return (f"Your appointment has been successfully booked. "
-            f"Your appointment ID is {result.get('appointment_id')}."), None
+
+        logger.exception("Appointment booking failed")
+
+        return None, (
+            "I couldn't verify the booking. "
+            "Please check your appointments before trying again."
+        )
 
 
-# ---------- Agent loop ----------
+# =========================================================
+# SYSTEM PROMPT
+# =========================================================
 
 def system_prompt(db):
+
     specializations = [
-        r["specialization"] for r in
-        query(db, "SELECT DISTINCT specialization FROM doctors")
+
+        row["specialization"]
+
+        for row in query(
+            db,
+            """
+            SELECT DISTINCT specialization
+            FROM doctors
+            """
+        )
     ]
+
     now = datetime.now(IST)
-    return f"""You are Healed AI, a hospital appointment assistant. Your replies are spoken aloud:
-short, plain sentences, no markdown, at most three options, one question at a time.
-Now: {now:%A, %Y-%m-%d %H:%M} IST.
-Specializations in this hospital: {', '.join(map(str, specializations))}.
 
-- Patients often don't know doctors or specializations. When they describe a problem, choose
-  the closest specialization from the list yourself (heart problem: cardiology; unsure:
-  general medicine) and call find_doctors at once. Never ask them to name one.
-- If they say urgent or soon, offer the earliest free slot.
-- Never ask again for something already said in this conversation. Use what they told you
-  as the reason for the visit.
-- Never invent doctors, dates or times. Use only tool results.
-- Appointments are automatically booked after patient confirmation. No doctor approval is required.
-- Doctor schedule approval is separate from appointment booking.
-- When the patient changes doctor or specialization, discard the previous selection and search again.
-- When you have doctor, date, time and reason, call prepare_booking.
-- For their own appointments, readings or profile, call the matching show_my_ tool.
-- Do not diagnose, interpret readings or advise on medicine.
-- Never claim that appointments or health records have
-  been displayed unless the corresponding tool was called.
+    return f"""
+You are Healed AI, a hospital appointment assistant.
+
+CURRENT DATE AND TIME:
+{now:%A, %Y-%m-%d %H:%M} IST.
+
+AVAILABLE SPECIALIZATIONS:
+{', '.join(map(str, specializations))}.
+
+RESPONSE RULES:
+
+- Your responses are spoken aloud.
+- Use short, natural sentences.
+- Do not use markdown.
+- Give at most three options at a time.
+- Ask only one question at a time.
+- Never ask again for information already provided.
+
+DOCTOR SELECTION:
+
+- Patients may not know which doctor to choose.
+- When appropriate, suggest a relevant department
+  for appointment scheduling without diagnosing.
+- If unsure, offer General Medicine.
+- If symptoms may indicate an emergency, advise
+  immediate emergency care instead of routine booking.
+- Never invent doctors, dates or available times.
+- Always use tool results.
+- If the patient requests a different doctor by name,
+  search using that name without retaining the old
+  specialization unless explicitly requested.
+- When the patient changes the doctor or specialization,
+  discard the previous doctor, date and time selection.
+- When the patient requests the earliest appointment,
+  offer the earliest available slot.
+
+BOOKING RULES:
+
+- Collect the doctor, date, time, appointment type
+  and reason for the visit.
+- Use the reason already provided by the patient.
+- Do not invent missing booking information.
+- Valid appointment types are:
+  General Consultation, Follow-up and Emergency.
+- Emergency appointment type is not a substitute
+  for emergency medical care.
+- When all booking details are collected,
+  call prepare_booking.
+- After prepare_booking succeeds, stop and wait
+  for the patient's explicit confirmation.
+- The Python backend handles appointment confirmation.
+- Do not attempt to confirm a booking using another tool.
+- Do not repeatedly prepare the same booking summary
+  unless the patient changes details or confirmation
+  needs to be requested again.
+- Never claim an appointment has been booked
+  unless the backend reports successful booking.
+- Doctor schedule approval is separate from
+  patient appointment booking.
+
+PATIENT RECORDS:
+
+- For the patient's own appointments, use
+  show_my_appointments.
+- For health readings, use show_my_health_readings.
+- For patient profile, use show_my_profile.
 - Never invent patient records.
-- If a lookup fails, clearly tell the patient that the
-  records could not be retrieved."""
+- Never disclose another patient's information.
+- Never claim records were displayed unless the
+  corresponding tool was successfully called.
+
+MEDICAL SAFETY:
+
+- Do not diagnose medical conditions.
+- Do not interpret health readings.
+- Do not recommend medicines or treatments.
+- For possible medical emergencies, advise immediate
+  emergency assistance.
+"""
 
 
-def run_agent(message, patient_id, db, session):
+# =========================================================
+# AGENT TOOL EXECUTION
+# =========================================================
+
+def run_agent(
+    message,
+    patient_id,
+    db,
+    session
+):
+
     llm = get_llm().bind_tools(TOOLS)
+
     history = session["history"]
-    history.append(HumanMessage(content=message))
-    system = SystemMessage(content=system_prompt(db))
+
+    history.append(
+        HumanMessage(content=message)
+    )
+
+    system = SystemMessage(
+        content=system_prompt(db)
+    )
 
     def done(reply, remembered=None):
-        history.append(AIMessage(content=remembered or reply))
+
+        history.append(
+            AIMessage(
+                content=remembered or reply
+            )
+        )
+
         return reply
 
     for _ in range(5):
-        response = llm.invoke([system] + history)
+
+        response = llm.invoke(
+            [system] + history
+        )
+
         if not response.tool_calls:
-            return done(str(response.content).strip() or "Could you say that again?")
+
+            reply = str(response.content).strip()
+
+            return done(
+                reply or "Could you say that again?"
+            )
 
         history.append(response)
-        direct, private = [], False
 
-        # Every tool call needs a matching ToolMessage.
+        direct = []
+
+        private = False
+
+        booking_prepared = False
+
         for call in response.tool_calls:
-            name, args = call["name"], call["args"]
+
+            name = call["name"]
+
+            args = call["args"]
+
+            logger.info(
+                "Executing agent tool: %s",
+                name
+            )
+
             try:
+
                 if name in PRIVATE_TOOLS:
-                    direct.append(PRIVATE_TOOLS[name](db, patient_id, **args))
-                    private, output = True, "Shown to the patient privately."
+
+                    reply = PRIVATE_TOOLS[name](
+                        db,
+                        patient_id,
+                        **args
+                    )
+
+                    direct.append(reply)
+
+                    private = True
+
+                    output = (
+                        "Shown to the patient privately."
+                    )
+
                 elif name == "find_doctors":
-                    output = find_doctors(db, **args)
+
+                    output = find_doctors(
+                        db,
+                        **args
+                    )
+
                 elif name == "get_slots":
-                    output = get_available_slots(db, args["doctor_id"], args["date"])
-                elif name in ("prepare_booking", "confirm_booking"):
-                    if name == "prepare_booking":
-                        reply, error = prepare_booking(db, session, **args)
+
+                    output = get_available_slots(
+                        db,
+                        args["doctor_id"],
+                        args["date"]
+                    )
+
+                elif name == "prepare_booking":
+
+                    if booking_prepared:
+
+                        output = (
+                            "A booking summary has already "
+                            "been prepared. Wait for confirmation."
+                        )
+
                     else:
-                        reply, error = None, "Show a fresh booking summary and wait for explicit patient confirmation."
-                    if reply:
-                        direct.append(reply)
-                    output = error or reply
+
+                        reply, error = prepare_booking(
+                            db,
+                            session,
+                            **args
+                        )
+
+                        if reply:
+
+                            direct.append(reply)
+
+                            booking_prepared = True
+
+                        output = error or reply
+
                 else:
+
                     output = "Unknown tool."
+
             except Exception:
+
                 db.rollback()
-                logger.exception("Tool %s failed", name)
-                output = "That lookup failed. Apologize briefly."
-            history.append(ToolMessage(
-                content=json.dumps(output, default=str), tool_call_id=call["id"]
-            ))
+
+                logger.exception(
+                    "Agent tool %s failed",
+                    name
+                )
+
+                output = (
+                    "That operation failed. "
+                    "Explain that the request "
+                    "could not be completed."
+                )
+
+            history.append(
+                ToolMessage(
+                    content=json.dumps(
+                        output,
+                        default=str
+                    ),
+                    tool_call_id=call["id"]
+                )
+            )
 
         if direct:
+
             session["private"] = private
+
             reply = "\n".join(direct)
-            return done(reply, "I showed the patient their records." if private else None)
 
-    return done("I'm having trouble with that. Could you say it another way?")
+            if private:
 
+                remembered = (
+                    "I answered the patient's "
+                    "record request privately."
+                )
+
+                if booking_prepared:
+                    remembered += (
+                        " A booking summary was also shown."
+                    )
+
+                return done(reply, remembered)
+
+            return done(reply)
+
+    return done(
+        "I'm having trouble completing that request. "
+        "Could you say it another way?"
+    )
+
+
+# =========================================================
+# CONVERSATION HISTORY
+# =========================================================
 
 def trim(history):
-    """Keep whole turns, so tool calls are never separated from their results."""
-    starts = [i for i, m in enumerate(history) if isinstance(m, HumanMessage)]
+
+    starts = [
+
+        index
+
+        for index, message in enumerate(history)
+
+        if isinstance(message, HumanMessage)
+    ]
+
     if len(starts) > KEEP_TURNS:
+
         del history[:starts[-KEEP_TURNS]]
 
 
-def process_message(message: str, patient_id: int, db) -> str:
+def remember_reply(
+    session,
+    message,
+    reply
+):
+
+    session["history"].extend([
+
+        HumanMessage(content=message),
+
+        AIMessage(content=reply)
+    ])
+
+    trim(session["history"])
+
+    return reply
+
+
+# =========================================================
+# MAIN MESSAGE PROCESSOR
+# =========================================================
+
+def process_message(
+    message: str,
+    patient_id: int,
+    db
+) -> str:
 
     if not message or not message.strip():
+
         return "Please say or type a message."
 
     if not patient_id:
+
         return (
             "I couldn't identify your patient account. "
             "Please log in again."
@@ -393,37 +1121,49 @@ def process_message(message: str, patient_id: int, db) -> str:
     message = message.strip()
 
     session = SESSIONS.setdefault(
+
         patient_id,
-        {"history": [], "turn": 0}
+
+        {
+            "history": [],
+            "turn": 0,
+            "private": False
+        }
     )
 
     session["turn"] += 1
+
     session["private"] = False
 
     checkpoint = len(session["history"])
 
-    # Emergency handling
+    # -----------------------------------------------------
+    # EMERGENCY CHECK
+    # -----------------------------------------------------
+
     if RED_FLAGS.search(message):
+
         session.pop("pending", None)
+
         return EMERGENCY_NOTE
 
-    # Explicit booking confirmation
+    # -----------------------------------------------------
+    # DIRECT BOOKING CONFIRMATION
+    # -----------------------------------------------------
+
     if session.get("pending"):
 
         pending = session["pending"]
 
-        affirmative = re.fullmatch(
-            r"(?:yes(?: please)?|confirm(?: it)?|"
-            r"book it|go ahead|okay|ok|sure|"
-            r"yes book it)[.! ]*",
-            message,
-            flags=re.I
-        )
-
         if (
-            affirmative
+            is_booking_confirmation(message)
             and session["turn"] == pending["turn"] + 1
         ):
+
+            logger.info(
+                "Explicit booking confirmation received"
+            )
+
             reply, error = confirm_booking(
                 db,
                 session,
@@ -431,35 +1171,74 @@ def process_message(message: str, patient_id: int, db) -> str:
             )
 
             answer = (
-                reply or error
+                reply
+                or error
                 or "Booking could not be completed."
             )
 
-            session["history"].extend([
-                HumanMessage(content=message),
-                AIMessage(content=answer)
-            ])
+            return remember_reply(
+                session,
+                message,
+                answer
+            )
 
-            trim(session["history"])
+        if is_booking_rejection(message):
 
-            return answer
+            session.pop("pending", None)
 
+            return remember_reply(
+                session,
+                message,
+                "Okay. I have not booked the appointment."
+            )
+
+        # Any other response invalidates the old confirmation.
+        # The agent can prepare a new summary if necessary.
         session.pop("pending", None)
 
+        logger.info(
+            "Previous booking confirmation invalidated"
+        )
+
+    elif is_booking_confirmation(message):
+
+        # Do not submit an appointment without a pending
+        # summary belonging to the current patient.
+        if normalize_message(message) not in {
+            "yes", "yeah", "yep", "okay", "ok", "sure",
+            "alright", "correct", "yes please", "yeah please"
+        }:
+
+            return remember_reply(
+                session,
+                message,
+                "There is no pending appointment to confirm. "
+                "Please review the booking details first."
+            )
+
     normalized = message.lower()
+
+    # -----------------------------------------------------
+    # PRIVATE RESPONSE HANDLER
+    # -----------------------------------------------------
 
     def private_reply(reply):
 
         session["private"] = True
 
-        # Do not store patient record values
-        # in the LLM conversation history.
         session["history"].extend([
+
             HumanMessage(
-                content="The patient requested their own records."
+                content=(
+                    "The patient requested "
+                    "their own records."
+                )
             ),
+
             AIMessage(
-                content="I answered the patient privately."
+                content=(
+                    "I answered the patient privately."
+                )
             )
         ])
 
@@ -467,16 +1246,21 @@ def process_message(message: str, patient_id: int, db) -> str:
 
         return reply
 
-    # Detect common read-only appointment requests
+    # -----------------------------------------------------
+    # APPOINTMENT LOOKUP DETECTION
+    # -----------------------------------------------------
+
     appointment_request = re.search(
         r"\bappointments?\b",
         normalized
     ) and (
+
         re.search(
             r"\b(upcoming|next|scheduled|existing|"
             r"previous|past|history|booked)\b",
             normalized
         )
+
         or re.search(
             r"\b(show|list|read|check|what are|"
             r"do i have|tell me)\b.*\bmy\b",
@@ -493,6 +1277,7 @@ def process_message(message: str, patient_id: int, db) -> str:
     if appointment_request and not mutation_request:
 
         upcoming_only = not bool(
+
             re.search(
                 r"\b(past|previous|history|all)\b",
                 normalized
@@ -500,6 +1285,7 @@ def process_message(message: str, patient_id: int, db) -> str:
         )
 
         try:
+
             reply = show_my_appointments(
                 db,
                 patient_id,
@@ -509,16 +1295,22 @@ def process_message(message: str, patient_id: int, db) -> str:
             return private_reply(reply)
 
         except Exception:
+
             db.rollback()
 
-            logger.error("Patient appointment lookup failed")
+            logger.exception(
+                "Patient appointment lookup failed"
+            )
 
             return private_reply(
                 "I couldn't retrieve your appointments "
                 "right now. Please try again."
             )
 
-    # Direct health-reading retrieval
+    # -----------------------------------------------------
+    # HEALTH READING LOOKUP DETECTION
+    # -----------------------------------------------------
+
     health_request = re.search(
         r"\b(health readings?|health reading data|"
         r"vital signs|vitals|blood pressure|"
@@ -533,6 +1325,7 @@ def process_message(message: str, patient_id: int, db) -> str:
     if health_request and not mutation_request:
 
         try:
+
             count_match = re.search(
                 r"\b(?:last|latest|recent)\s+([1-5])\b",
                 normalized
@@ -540,7 +1333,8 @@ def process_message(message: str, patient_id: int, db) -> str:
 
             count = (
                 int(count_match.group(1))
-                if count_match else 1
+                if count_match
+                else 1
             )
 
             reply = show_my_health_readings(
@@ -552,17 +1346,24 @@ def process_message(message: str, patient_id: int, db) -> str:
             return private_reply(reply)
 
         except Exception:
+
             db.rollback()
 
-            logger.error("Patient health reading lookup failed")
+            logger.exception(
+                "Patient health reading lookup failed"
+            )
 
             return private_reply(
                 "I couldn't retrieve your health readings "
                 "right now. Please try again."
             )
 
-    # Existing AI agent for other requests
+    # -----------------------------------------------------
+    # LLM AGENT
+    # -----------------------------------------------------
+
     try:
+
         reply = run_agent(
             message,
             patient_id,
@@ -575,11 +1376,16 @@ def process_message(message: str, patient_id: int, db) -> str:
         return reply
 
     except Exception:
+
         db.rollback()
+
+        session.pop("pending", None)
 
         del session["history"][checkpoint:]
 
-        logger.error("Voice-agent processing failed")
+        logger.exception(
+            "Voice-agent processing failed"
+        )
 
         return (
             "Sorry, something went wrong. "
